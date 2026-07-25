@@ -193,65 +193,57 @@ export default function App() {
         } catch (e) {}
       }
 
-      // Append cache buster timestamp to bypass any browser or proxy level caching
-      const res = await fetch(`/api/products?t=${Date.now()}`);
-      if (!res.ok) {
-        throw new Error(`Server returned status ${res.status}`);
-      }
+      const res = await fetch('/api/products');
       const data = await res.json();
       
-      // Update primary state and standard product cache instantly
-      setProducts(data);
-      localStorage.setItem('blazebro_products_cache', JSON.stringify(data));
-      
-      // Defer local storage restore sync tasks to the background so they do not block critical UI updates
-      setTimeout(async () => {
-        try {
-          let customProducts: Product[] = [];
-          try {
-            const stored = localStorage.getItem('blazebro_custom_products');
-            if (stored) {
-              customProducts = JSON.parse(stored);
-            }
-          } catch (e) {}
-
-          const serverIds = new Set(data.map((p: any) => p.id));
-          const missingCustoms = customProducts.filter(p => p.id && !serverIds.has(p.id));
-
-          if (missingCustoms.length > 0) {
-            console.log(`Restoring ${missingCustoms.length} custom products to server database...`);
-            await Promise.all(missingCustoms.map(async (prod) => {
-              try {
-                await fetch('/api/products', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify(prod)
-                });
-              } catch (syncErr) {
-                console.error("Failed to sync product back to server:", prod.id, syncErr);
-              }
-            }));
-
-            // Quietly update the UI and storage cache one final time after restore completes
-            const refreshedRes = await fetch(`/api/products?t=${Date.now()}`);
-            if (refreshedRes.ok) {
-              const refreshedData = await refreshedRes.json();
-              setProducts(refreshedData);
-              const defaultIds = ['prod-01', 'prod-02', 'prod-03', 'prod-04', 'prod-05'];
-              const updatedCustoms = refreshedData.filter((p: any) => !defaultIds.includes(p.id));
-              localStorage.setItem('blazebro_custom_products', JSON.stringify(updatedCustoms));
-              localStorage.setItem('blazebro_products_cache', JSON.stringify(refreshedData));
-            }
-          } else {
-            const defaultIds = ['prod-01', 'prod-02', 'prod-03', 'prod-04', 'prod-05'];
-            const currentCustoms = data.filter((p: any) => !defaultIds.includes(p.id));
-            localStorage.setItem('blazebro_custom_products', JSON.stringify(currentCustoms));
-          }
-        } catch (syncErr) {
-          console.error("Background custom products sync error:", syncErr);
+      // Get custom products from localStorage
+      let customProducts: Product[] = [];
+      try {
+        const stored = localStorage.getItem('blazebro_custom_products');
+        if (stored) {
+          customProducts = JSON.parse(stored);
         }
-      }, 50);
+      } catch (e) {
+        console.error("Failed to parse custom products", e);
+      }
 
+      // Check which custom products are missing on the server
+      const serverIds = new Set(data.map((p: any) => p.id));
+      const missingCustoms = customProducts.filter(p => p.id && !serverIds.has(p.id));
+
+      if (missingCustoms.length > 0) {
+        console.log(`Restoring ${missingCustoms.length} custom products to server database...`);
+        // Restore custom products in parallel instead of one-by-one sequentially
+        await Promise.all(missingCustoms.map(async (prod) => {
+          try {
+            await fetch('/api/products', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(prod)
+            });
+          } catch (syncErr) {
+            console.error("Failed to sync product back to server:", prod.id, syncErr);
+          }
+        }));
+
+        // Re-fetch from server to get the complete synced list
+        const refreshedRes = await fetch('/api/products');
+        const refreshedData = await refreshedRes.json();
+        setProducts(refreshedData);
+        
+        // Update local custom products with any server-side changes
+        const defaultIds = ['prod-01', 'prod-02', 'prod-03', 'prod-04', 'prod-05'];
+        const updatedCustoms = refreshedData.filter((p: any) => !defaultIds.includes(p.id));
+        localStorage.setItem('blazebro_custom_products', JSON.stringify(updatedCustoms));
+        localStorage.setItem('blazebro_products_cache', JSON.stringify(refreshedData));
+      } else {
+        setProducts(data);
+        // Sync the client's custom products cache with whatever custom products are currently on the server
+        const defaultIds = ['prod-01', 'prod-02', 'prod-03', 'prod-04', 'prod-05'];
+        const currentCustoms = data.filter((p: any) => !defaultIds.includes(p.id));
+        localStorage.setItem('blazebro_custom_products', JSON.stringify(currentCustoms));
+        localStorage.setItem('blazebro_products_cache', JSON.stringify(data));
+      }
     } catch (err) {
       console.error("Error loading products:", err);
       // Fallback: render from client cache if server is temporarily unreachable or slow
@@ -557,7 +549,7 @@ export default function App() {
 
       const reader = new FileReader();
       reader.onloadend = () => {
-        const img = new window.Image();
+        const img = new Image();
         img.onload = () => {
           const MAX_WIDTH = 1000;
           const MAX_HEIGHT = 1000;
@@ -760,16 +752,16 @@ export default function App() {
 
   const filteredProducts = products
     .filter(p => {
-      const pCat = (p.category || '').toUpperCase();
+      const pCat = p.category.toUpperCase();
       const matchesCategory = selectedCategory === 'ALL' || 
         pCat === selectedCategory ||
         (selectedCategory === 'TROUSERS' && pCat === 'PANTS');
       const q = searchQuery.toLowerCase().trim();
       const matchesSearch = !q || 
-        (p.name || '').toLowerCase().includes(q) || 
-        (p.code || '').toLowerCase().includes(q) || 
-        (p.description || '').toLowerCase().includes(q) ||
-        (p.specs && p.specs.some(spec => (spec || '').toLowerCase().includes(q)));
+        p.name.toLowerCase().includes(q) || 
+        p.code.toLowerCase().includes(q) || 
+        p.description.toLowerCase().includes(q) ||
+        (p.specs && p.specs.some(spec => spec.toLowerCase().includes(q)));
       return matchesCategory && matchesSearch;
     })
     .sort((a, b) => {

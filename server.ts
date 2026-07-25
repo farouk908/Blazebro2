@@ -101,11 +101,11 @@ function loadLocalDb() {
 }
 
 function saveLocalDb(data: any) {
-  try {
-    fs.writeFileSync(DB_PATH, JSON.stringify(data, null, 2), "utf-8");
-  } catch (err) {
-    console.error("Error saving local products database:", err);
-  }
+  fs.writeFile(DB_PATH, JSON.stringify(data, null, 2), "utf-8", (err) => {
+    if (err) {
+      console.error("Error saving local products database:", err);
+    }
+  });
 }
 
 async function saveToSupabase(key: string, value: any) {
