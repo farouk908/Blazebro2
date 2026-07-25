@@ -101,11 +101,11 @@ function loadLocalDb() {
 }
 
 function saveLocalDb(data: any) {
-  try {
-    fs.writeFileSync(DB_PATH, JSON.stringify(data, null, 2), "utf-8");
-  } catch (err) {
-    console.error("Error saving local products database:", err);
-  }
+  fs.writeFile(DB_PATH, JSON.stringify(data, null, 2), "utf-8", (err) => {
+    if (err) {
+      console.error("Error saving local products database:", err);
+    }
+  });
 }
 
 async function saveToSupabase(key: string, value: any) {
@@ -116,18 +116,18 @@ async function saveToSupabase(key: string, value: any) {
       .upsert({ key, value }, { onConflict: "key" });
 
     if (error) {
+      isSupabaseOnline = false; // Disable sync to avoid repeatedly waiting on error timeouts
       const isFetchFailed = error.message && error.message.includes("fetch failed");
       if (isFetchFailed) {
-        isSupabaseOnline = false;
         console.warn(`Supabase network sync suspended due to connection failure: ${error.message}`);
       } else {
-        console.warn(`Supabase sync warning for ${key}:`, error.message);
+        console.warn(`Supabase sync suspended due to table/schema error: ${error.message}`);
       }
     }
   } catch (err: any) {
+    isSupabaseOnline = false; // Disable sync to avoid repeatedly waiting on error timeouts
     const isFetchFailed = err.message && err.message.includes("fetch failed");
     if (isFetchFailed) {
-      isSupabaseOnline = false;
       console.warn(`Supabase network sync suspended due to connection failure: ${err.message}`);
     } else {
       console.warn(`Failed to save ${key} to Supabase:`, err.message);
@@ -160,9 +160,9 @@ async function initDbFromSupabase() {
       .select("*");
 
     if (error) {
+      isSupabaseOnline = false; // Disable to prevent repeated failure timeouts
       const isFetchFailed = error.message && error.message.includes("fetch failed");
       if (isFetchFailed) {
-        isSupabaseOnline = false;
         console.warn("Supabase load failed due to connection failure. Falling back to local JSON db.", error.message);
       } else {
         console.warn("Supabase table error or not found. Falling back to local JSON db.", error.message);
@@ -195,9 +195,9 @@ async function initDbFromSupabase() {
       await saveToSupabaseAll(dbCache);
     }
   } catch (err: any) {
+    isSupabaseOnline = false;
     const isFetchFailed = err.message && err.message.includes("fetch failed");
     if (isFetchFailed) {
-      isSupabaseOnline = false;
       console.warn("Failed to fetch from Supabase due to connection failure:", err.message);
     } else {
       console.error("Failed to fetch from Supabase:", err.message);
