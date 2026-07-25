@@ -535,18 +535,63 @@ export default function App() {
   };
 
   // Product management operations (API-backed)
-  const handleMediaFiles = (files: FileList) => {
-    const filePromises = Array.from(files).map((file) => {
-      return new Promise<{ type: 'image' | 'video'; result: string }>((resolve, reject) => {
+  const compressMediaFile = (file: File): Promise<{ type: 'image' | 'video'; result: string }> => {
+    return new Promise((resolve) => {
+      if (file.type.startsWith('video/')) {
         const reader = new FileReader();
         reader.onloadend = () => {
-          const type = file.type.startsWith('video/') ? 'video' : 'image';
-          resolve({ type, result: reader.result as string });
+          resolve({ type: 'video', result: reader.result as string });
         };
-        reader.onerror = reject;
+        reader.onerror = () => resolve({ type: 'video', result: '' });
         reader.readAsDataURL(file);
-      });
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const img = new Image();
+        img.onload = () => {
+          const MAX_WIDTH = 1000;
+          const MAX_HEIGHT = 1000;
+          let width = img.width;
+          let height = img.height;
+
+          if (width > height) {
+            if (width > MAX_WIDTH) {
+              height *= MAX_WIDTH / width;
+              width = MAX_WIDTH;
+            }
+          } else {
+            if (height > MAX_HEIGHT) {
+              width *= MAX_HEIGHT / height;
+              height = MAX_HEIGHT;
+            }
+          }
+
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.drawImage(img, 0, 0, width, height);
+            const compressedBase64 = canvas.toDataURL('image/jpeg', 0.8);
+            resolve({ type: 'image', result: compressedBase64 });
+          } else {
+            resolve({ type: 'image', result: reader.result as string });
+          }
+        };
+        img.onerror = () => {
+          resolve({ type: 'image', result: reader.result as string });
+        };
+        img.src = reader.result as string;
+      };
+      reader.onerror = () => resolve({ type: 'image', result: '' });
+      reader.readAsDataURL(file);
     });
+  };
+
+  const handleMediaFiles = (files: FileList) => {
+    const filePromises = Array.from(files).map((file) => compressMediaFile(file));
 
     Promise.all(filePromises)
       .then((results) => {
@@ -559,6 +604,7 @@ export default function App() {
         let coverImage = editingProduct.image;
 
         results.forEach(({ type, result }) => {
+          if (!result) return;
           if (type === 'image') {
             newImages.push(result);
             if (!coverImage) coverImage = result;
