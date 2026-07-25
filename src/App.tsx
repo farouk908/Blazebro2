@@ -71,7 +71,7 @@ export default function App() {
   // Settings & Stats
   const [settings, setSettings] = useState<SystemSettings>(() => {
     const defaults = {
-      whatsappNumber: "2348031234567",
+      whatsappNumber: "2348021709098",
       latitude: "6.4542",
       longitude: "3.3887",
       tagline: "BLAZEBRO // HIGH-PERFORMANCE BRUTALIST CONSTRUCTS.",
@@ -260,34 +260,16 @@ export default function App() {
     try {
       const res = await fetch('/api/settings');
       const data = await res.json();
-      
-      // Sync settings with localStorage
-      let cachedSettings: Partial<SystemSettings> | null = null;
+      setSettings(data);
+      localStorage.setItem('blazebro_settings_cache', JSON.stringify(data));
+    } catch (err) {
+      console.error("Error loading settings:", err);
       try {
         const stored = localStorage.getItem('blazebro_settings_cache');
         if (stored) {
-          cachedSettings = JSON.parse(stored);
+          setSettings(JSON.parse(stored));
         }
-      } catch (e) {
-        console.error("Failed to parse cached settings", e);
-      }
-
-      if (cachedSettings && JSON.stringify(data) !== JSON.stringify({ ...data, ...cachedSettings })) {
-        console.log("Restoring settings from client cache...");
-        const updateRes = await fetch('/api/settings', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(cachedSettings)
-        });
-        const updatedData = await updateRes.json();
-        setSettings(updatedData.settings || updatedData);
-        localStorage.setItem('blazebro_settings_cache', JSON.stringify(updatedData.settings || updatedData));
-      } else {
-        setSettings(data);
-        localStorage.setItem('blazebro_settings_cache', JSON.stringify(data));
-      }
-    } catch (err) {
-      console.error("Error loading settings:", err);
+      } catch (e) {}
     }
   };
 
@@ -409,6 +391,24 @@ export default function App() {
     return "₦" + value.toLocaleString('en-NG');
   };
 
+  // Phone Number Formatting Helpers
+  const formatPhoneNumber = (num: string) => {
+    if (!num) return '';
+    // If it starts with 234 and is a 13 digit number, format as 08021709098 (local Nigerian format)
+    if (num.startsWith('234') && num.length === 13) {
+      return '0' + num.slice(3);
+    }
+    return num;
+  };
+
+  const getWhatsAppLink = (num: string, text?: string) => {
+    if (!num) return '';
+    // WhatsApp requires international format. Convert leading 0 to 234
+    const cleaned = num.startsWith('0') ? '234' + num.slice(1) : num;
+    const query = text ? `?text=${encodeURIComponent(text)}` : '';
+    return `https://wa.me/${cleaned}${query}`;
+  };
+
   // Cart operations
   const addToCart = (product: Product, size: string) => {
     const existing = cart.find(item => item.product.id === product.id && item.size === size);
@@ -510,7 +510,7 @@ export default function App() {
     orderText += `===============================\n`;
     orderText += `_SYSTEM STATUS: COGNITIVE WHATSAPP DISPATCH_`;
 
-    const whatsappUrl = `https://wa.me/${settings.whatsappNumber}?text=${encodeURIComponent(orderText)}`;
+    const whatsappUrl = getWhatsAppLink(settings.whatsappNumber, orderText);
     
     // Clear cart and redirect
     setCart([]);
@@ -1246,7 +1246,7 @@ export default function App() {
               </div>
               <div className="border border-black/10 p-4 bg-zinc-50">
                 <span className="text-[8px] text-zinc-400 block">// STATION DISPATCH</span>
-                <span className="text-sm font-bold font-mono block truncate">+{settings.whatsappNumber}</span>
+                <span className="text-sm font-bold font-mono block truncate">{formatPhoneNumber(settings.whatsappNumber)}</span>
               </div>
               <div className="border border-black/10 p-4 bg-zinc-50">
                 <span className="text-[8px] text-zinc-400 block">// LOCATION</span>
@@ -1926,12 +1926,12 @@ export default function App() {
                   <div>
                     <span className="text-[8px] text-zinc-400 uppercase font-bold block mb-0.5">DISPATCH SUPPORT:</span>
                     <a 
-                      href={`https://wa.me/${settings.whatsappNumber}`} 
+                      href={getWhatsAppLink(settings.whatsappNumber)} 
                       target="_blank" 
                       rel="noopener noreferrer" 
                       className="text-[#D4AF37] hover:underline font-bold font-mono inline-flex items-center gap-1"
                     >
-                      +{settings.whatsappNumber} [WA]
+                      {formatPhoneNumber(settings.whatsappNumber)} [WA]
                     </a>
                   </div>
                 </div>
@@ -2106,7 +2106,7 @@ export default function App() {
 
           {/* WhatsApp Direct Chat Tab */}
           <a 
-            href={`https://wa.me/${settings.whatsappNumber}`}
+            href={getWhatsAppLink(settings.whatsappNumber)}
             target="_blank" 
             rel="noopener noreferrer"
             className="hover:text-white transition-colors flex flex-col items-center gap-1 cursor-pointer"

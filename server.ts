@@ -61,7 +61,7 @@ if (!fs.existsSync(DB_PATH) && fs.existsSync(OLD_DB_PATH)) {
 const INITIAL_PRODUCTS = [];
 
 const DEFAULT_SETTINGS = {
-  whatsappNumber: "2348031234567", // Nigerian formatting
+  whatsappNumber: "2348021709098", // Nigerian formatting
   latitude: "6.4542", // Lagos Coords
   longitude: "3.3887",
   tagline: "BLAZEBRO // HIGH-PERFORMANCE BRUTALIST CONSTRUCTS FOR URBAN OUTPOSTS.",
