@@ -111,7 +111,7 @@
       "id": "prod-05",
       "code": "BLZ-05",
       "name": "TACTICAL SHIELD SLIPPER",
-      "image": "IMAGE_BLZ_04",
+      "image": "IMAGE_BLZ_05",
       "price": 45000,
       "sizes": [
         "38",
@@ -144,7 +144,7 @@
     "whatsappNumber": "2348031234567"
   },
   "stats": {
-    "views": 230,
+    "views": 232,
     "whatsappClicks": 25,
     "potentialRevenue": 4730000
   },

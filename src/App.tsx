@@ -40,12 +40,13 @@ import blz04_img from './assets/images/blz_04_shoes_1783502896693.jpg';
 
 import { Product, CartItem, Order, SystemSettings, AdminStats } from './types';
 
-// Map generated image strings to standard Vite assets
+// Map generated image strings to standard Vite assets or premium real photography
 const imageMap: Record<string, string> = {
-  IMAGE_BLZ_01: blz01_img,
-  IMAGE_BLZ_02: blz02_img,
-  IMAGE_BLZ_03: blz03_img,
-  IMAGE_BLZ_04: blz04_img,
+  IMAGE_BLZ_01: "https://images.unsplash.com/photo-1548883354-7622d03aca27?auto=format&fit=crop&q=80&w=800",
+  IMAGE_BLZ_02: "https://images.unsplash.com/photo-1556821840-3a63f95609a7?auto=format&fit=crop&q=80&w=800",
+  IMAGE_BLZ_03: "https://images.unsplash.com/photo-1624378439575-d8705ad7ae80?auto=format&fit=crop&q=80&w=800",
+  IMAGE_BLZ_04: "https://images.unsplash.com/photo-1608231387042-66d1773070a5?auto=format&fit=crop&q=80&w=800",
+  IMAGE_BLZ_05: "https://images.unsplash.com/photo-1603808033192-082d69f9eb7f?auto=format&fit=crop&q=80&w=800",
 };
 
 export default function App() {
@@ -377,7 +378,7 @@ export default function App() {
 
   // UI Helper to resolve image paths (handling map strings vs external links)
   const getProductImage = (imageKey: string) => {
-    return imageMap[imageKey] || imageKey || "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='600' viewBox='0 0 600 600'><rect width='100%' height='100%' fill='%2318181b'/><line x1='0' y1='0' x2='600' y2='600' stroke='%2327272a' stroke-width='2'/><line x1='600' y1='0' x2='0' y2='600' stroke='%2327272a' stroke-width='2'/><rect x='150' y='250' width='300' height='100' fill='none' stroke='%233f3f46' stroke-width='2'/><text x='300' y='308' font-family='monospace' font-size='14' font-weight='bold' fill='%2371717a' text-anchor='middle' letter-spacing='4'>BLAZEBRO // ARCHIVE</text><text x='300' y='550' font-family='monospace' font-size='10' fill='%233f3f46' text-anchor='middle' letter-spacing='2'>NO PHYSICAL IMAGING AVAILABLE</text></svg>";
+    return imageMap[imageKey] || imageKey || "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='600' viewBox='0 0 600 600'><rect width='100%' height='100%' fill='%23121214'/><circle cx='300' cy='300' r='80' stroke='%2327272a' stroke-width='1' fill='none'/><circle cx='300' cy='300' r='120' stroke='%231e1e21' stroke-width='1' fill='none'/><path d='M0 300h600M300 0v600' stroke='%231e1e21' stroke-width='1'/></svg>";
   };
 
   const getProductMediaList = (product: Product) => {
@@ -1900,67 +1901,37 @@ export default function App() {
             </div>
           </div>
 
-          {/* Column 1: Core Navigation Updated */}
-          <div className="md:col-span-4 space-y-3">
-            <span className="text-[9px] text-zinc-400 uppercase font-bold tracking-widest block">// CORE SECTIONS</span>
-            <div className="flex flex-col gap-2.5">
-              <button 
-                onClick={() => { setActiveView('shop'); setSelectedProduct(null); setSelectedCategory('ALL'); setSearchQuery(''); window.scrollTo(0, 0); }}
-                className="text-[10px] text-zinc-600 hover:text-black uppercase tracking-wider text-left transition-colors font-bold cursor-pointer"
-              >
-                [ 01. DEPLOY ALL SHOP ]
-              </button>
-              {['CLOTHES', 'TROUSERS', 'SHOES', 'SLIPPERS'].map((cat, idx) => (
-                <button 
-                  key={cat}
-                  onClick={() => { 
-                    setActiveView('shop'); 
-                    setSelectedProduct(null); 
-                    setSelectedCategory(cat); 
-                    setSearchQuery('');
-                    setTimeout(() => {
-                      document.getElementById('catalog-grid')?.scrollIntoView({ behavior: 'smooth' });
-                    }, 100);
-                  }}
-                  className="text-[10px] text-zinc-600 hover:text-black uppercase tracking-wider text-left transition-colors font-bold cursor-pointer"
-                >
-                  [ 0{idx + 2}. TACTICAL {cat} ]
-                </button>
-              ))}
-            </div>
-          </div>
+          {/* Column 1 & 2: Physical Outpost Address & Dispatch pipeline */}
+          <div className="md:col-span-7 space-y-4">
+            <span className="text-[9px] text-zinc-400 uppercase font-bold tracking-widest block">// PHYSICAL OUTPOST & DISPATCH PIPELINE</span>
+            <div className="border border-black/10 p-5 bg-zinc-50/50 relative" style={{ clipPath: 'polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px))' }}>
+              <span className="absolute top-3 right-4 text-[8px] text-[#D4AF37] border border-[#D4AF37]/20 px-1.5 py-0.5 font-bold tracking-widest bg-[#D4AF37]/5">ACTIVE DEPOT</span>
+              
+              <div className="space-y-3">
+                <div>
+                  <span className="text-[8px] text-zinc-400 uppercase font-bold tracking-widest block mb-1">LOCATION SERVICE:</span>
+                  <p className="text-xs font-bold text-black uppercase tracking-wider leading-relaxed">
+                    PROGRESS PLAZA SHOP A11 GROUND FLOOR, IMAM LIGALI STREET, MANDILAS, LAGOS ISLAND
+                  </p>
+                </div>
 
-          {/* Column 2: Dispatch Matrix */}
-          <div className="md:col-span-3 space-y-3">
-            <span className="text-[9px] text-zinc-400 uppercase font-bold tracking-widest block">// DISPATCH MATRICES</span>
-            <div className="flex flex-col gap-2.5">
-              <button 
-                onClick={() => setCartOpen(true)}
-                className="text-[10px] text-zinc-600 hover:text-black uppercase tracking-wider text-left transition-colors font-bold cursor-pointer"
-              >
-                [ 06. ACTIVE SECURE BAG ]
-              </button>
-            </div>
-          </div>
-
-          {/* Column 3: Terminal Details Hidden */}
-          <div className="hidden">
-            <span className="text-[9px] text-zinc-400 uppercase font-bold tracking-widest block">// STATION DETAILS</span>
-            <div className="space-y-2 text-[10px] text-zinc-600 uppercase leading-relaxed">
-              <div>
-                <span className="font-bold text-black block">DEPOT HQ COORDINATES:</span>
-                {settings.latitude}° N, {settings.longitude}° E
-              </div>
-              <div className="pt-1">
-                <span className="font-bold text-black block">DISPATCH PIPELINE:</span>
-                <a 
-                  href={`https://wa.me/${settings.whatsappNumber}`} 
-                  target="_blank" 
-                  rel="noopener noreferrer" 
-                  className="text-[#D4AF37] hover:underline font-bold"
-                >
-                  +{settings.whatsappNumber} [WA]
-                </a>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-black/5 text-[10px]">
+                  <div>
+                    <span className="text-[8px] text-zinc-400 uppercase font-bold block mb-0.5">DEPOT HQ COORDINATES:</span>
+                    <span className="font-mono text-zinc-700">{settings.latitude}° N, {settings.longitude}° E</span>
+                  </div>
+                  <div>
+                    <span className="text-[8px] text-zinc-400 uppercase font-bold block mb-0.5">DISPATCH SUPPORT:</span>
+                    <a 
+                      href={`https://wa.me/${settings.whatsappNumber}`} 
+                      target="_blank" 
+                      rel="noopener noreferrer" 
+                      className="text-[#D4AF37] hover:underline font-bold font-mono inline-flex items-center gap-1"
+                    >
+                      +{settings.whatsappNumber} [WA]
+                    </a>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
