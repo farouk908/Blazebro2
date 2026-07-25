@@ -549,7 +549,7 @@ export default function App() {
 
       const reader = new FileReader();
       reader.onloadend = () => {
-        const img = new Image();
+        const img = new window.Image();
         img.onload = () => {
           const MAX_WIDTH = 1000;
           const MAX_HEIGHT = 1000;
