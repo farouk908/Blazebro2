@@ -49,6 +49,21 @@ const imageMap: Record<string, string> = {
   IMAGE_BLZ_05: "https://images.unsplash.com/photo-1603808033192-082d69f9eb7f?auto=format&fit=crop&q=80&w=800",
 };
 
+// Safe wrapper for localStorage.setItem to handle QuotaExceededError and avoid breaking the application
+const safeSetLocalStorage = (key: string, value: string) => {
+  try {
+    localStorage.setItem(key, value);
+  } catch (e) {
+    console.warn(`[LocalStorage Warning] Failed to set "${key}" (quota exceeded):`, e);
+    // If quota exceeded, we attempt to free up space by evicting the general product cache first
+    try {
+      if (key !== 'blazebro_custom_products') {
+        localStorage.removeItem('blazebro_products_cache');
+      }
+    } catch (clearError) {}
+  }
+};
+
 export default function App() {
   // Storefront catalog & state
   const [products, setProducts] = useState<Product[]>(() => {
@@ -234,15 +249,15 @@ export default function App() {
         // Update local custom products with any server-side changes
         const defaultIds = ['prod-01', 'prod-02', 'prod-03', 'prod-04', 'prod-05'];
         const updatedCustoms = refreshedData.filter((p: any) => !defaultIds.includes(p.id));
-        localStorage.setItem('blazebro_custom_products', JSON.stringify(updatedCustoms));
-        localStorage.setItem('blazebro_products_cache', JSON.stringify(refreshedData));
+        safeSetLocalStorage('blazebro_custom_products', JSON.stringify(updatedCustoms));
+        safeSetLocalStorage('blazebro_products_cache', JSON.stringify(refreshedData));
       } else {
         setProducts(data);
         // Sync the client's custom products cache with whatever custom products are currently on the server
         const defaultIds = ['prod-01', 'prod-02', 'prod-03', 'prod-04', 'prod-05'];
         const currentCustoms = data.filter((p: any) => !defaultIds.includes(p.id));
-        localStorage.setItem('blazebro_custom_products', JSON.stringify(currentCustoms));
-        localStorage.setItem('blazebro_products_cache', JSON.stringify(data));
+        safeSetLocalStorage('blazebro_custom_products', JSON.stringify(currentCustoms));
+        safeSetLocalStorage('blazebro_products_cache', JSON.stringify(data));
       }
     } catch (err) {
       console.error("Error loading products:", err);
@@ -261,7 +276,7 @@ export default function App() {
       const res = await fetch('/api/settings');
       const data = await res.json();
       setSettings(data);
-      localStorage.setItem('blazebro_settings_cache', JSON.stringify(data));
+      safeSetLocalStorage('blazebro_settings_cache', JSON.stringify(data));
     } catch (err) {
       console.error("Error loading settings:", err);
       try {
@@ -540,7 +555,11 @@ export default function App() {
       if (file.type.startsWith('video/')) {
         const reader = new FileReader();
         reader.onloadend = () => {
-          resolve({ type: 'video', result: reader.result as string });
+          if (typeof reader.result === 'string') {
+            resolve({ type: 'video', result: reader.result });
+          } else {
+            resolve({ type: 'video', result: '' });
+          }
         };
         reader.onerror = () => resolve({ type: 'video', result: '' });
         reader.readAsDataURL(file);
@@ -549,7 +568,14 @@ export default function App() {
 
       const reader = new FileReader();
       reader.onloadend = () => {
-        const img = new Image();
+        if (typeof reader.result !== 'string') {
+          resolve({ type: 'image', result: '' });
+          return;
+        }
+        
+        const originalData = reader.result;
+        const img = new window.Image();
+        
         img.onload = () => {
           const MAX_WIDTH = 1000;
           const MAX_HEIGHT = 1000;
@@ -558,32 +584,39 @@ export default function App() {
 
           if (width > height) {
             if (width > MAX_WIDTH) {
-              height *= MAX_WIDTH / width;
+              height = Math.round(height * (MAX_WIDTH / width));
               width = MAX_WIDTH;
             }
           } else {
             if (height > MAX_HEIGHT) {
-              width *= MAX_HEIGHT / height;
+              width = Math.round(width * (MAX_HEIGHT / height));
               height = MAX_HEIGHT;
             }
           }
 
-          const canvas = document.createElement('canvas');
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext('2d');
-          if (ctx) {
-            ctx.drawImage(img, 0, 0, width, height);
-            const compressedBase64 = canvas.toDataURL('image/jpeg', 0.8);
-            resolve({ type: 'image', result: compressedBase64 });
-          } else {
-            resolve({ type: 'image', result: reader.result as string });
+          try {
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            if (ctx) {
+              ctx.drawImage(img, 0, 0, width, height);
+              const compressedBase64 = canvas.toDataURL('image/jpeg', 0.8);
+              // Fallback if canvas returns blank (data:,)
+              if (compressedBase64 === 'data:,' || compressedBase64.length < 50) {
+                resolve({ type: 'image', result: originalData });
+              } else {
+                resolve({ type: 'image', result: compressedBase64 });
+              }
+            } else {
+              resolve({ type: 'image', result: originalData });
+            }
+          } catch (e) {
+            resolve({ type: 'image', result: originalData });
           }
         };
-        img.onerror = () => {
-          resolve({ type: 'image', result: reader.result as string });
-        };
-        img.src = reader.result as string;
+        img.onerror = () => resolve({ type: 'image', result: originalData });
+        img.src = originalData;
       };
       reader.onerror = () => resolve({ type: 'image', result: '' });
       reader.readAsDataURL(file);
@@ -595,29 +628,32 @@ export default function App() {
 
     Promise.all(filePromises)
       .then((results) => {
-        if (!editingProduct) return;
-        const currentImages = editingProduct.images || (editingProduct.image ? [editingProduct.image] : []);
-        const currentVideos = editingProduct.videos || [];
-        
-        const newImages = [...currentImages];
-        const newVideos = [...currentVideos];
-        let coverImage = editingProduct.image;
+        setEditingProduct(prev => {
+          if (!prev) return prev;
+          
+          const currentImages = prev.images || (prev.image ? [prev.image] : []);
+          const currentVideos = prev.videos || [];
+          
+          const newImages = [...currentImages];
+          const newVideos = [...currentVideos];
+          let coverImage = prev.image;
 
-        results.forEach(({ type, result }) => {
-          if (!result) return;
-          if (type === 'image') {
-            newImages.push(result);
-            if (!coverImage) coverImage = result;
-          } else if (type === 'video') {
-            newVideos.push(result);
-          }
-        });
+          results.forEach(({ type, result }) => {
+            if (!result) return;
+            if (type === 'image') {
+              newImages.push(result);
+              if (!coverImage) coverImage = result;
+            } else if (type === 'video') {
+              newVideos.push(result);
+            }
+          });
 
-        setEditingProduct({
-          ...editingProduct,
-          image: coverImage,
-          images: newImages,
-          videos: newVideos,
+          return {
+            ...prev,
+            image: coverImage,
+            images: newImages,
+            videos: newVideos,
+          };
         });
       })
       .catch((err) => console.error("Error loading multiple media assets:", err));
@@ -693,7 +729,7 @@ export default function App() {
         const stored = localStorage.getItem('blazebro_custom_products');
         if (stored) {
           customProducts = JSON.parse(stored).filter((p: any) => p.id !== id);
-          localStorage.setItem('blazebro_custom_products', JSON.stringify(customProducts));
+          safeSetLocalStorage('blazebro_custom_products', JSON.stringify(customProducts));
         }
       } catch (e) {
         console.error("Failed to update custom products on delete", e);
@@ -704,7 +740,7 @@ export default function App() {
         const storedGeneral = localStorage.getItem('blazebro_products_cache');
         if (storedGeneral) {
           const general = JSON.parse(storedGeneral).filter((p: any) => p.id !== id);
-          localStorage.setItem('blazebro_products_cache', JSON.stringify(general));
+          safeSetLocalStorage('blazebro_products_cache', JSON.stringify(general));
         }
       } catch (e) {}
 
@@ -728,7 +764,7 @@ export default function App() {
       if (res.ok) {
         const data = await res.json();
         setSettings(data.settings);
-        localStorage.setItem('blazebro_settings_cache', JSON.stringify(data.settings));
+        safeSetLocalStorage('blazebro_settings_cache', JSON.stringify(data.settings));
       }
     } catch (err) {
       console.error("Error saving settings:", err);
@@ -1698,6 +1734,7 @@ export default function App() {
                             if (files && files.length > 0) {
                               handleMediaFiles(files);
                             }
+                            e.target.value = '';
                           }} 
                         />
                         <div className="space-y-2 select-none">
