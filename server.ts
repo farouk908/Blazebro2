@@ -43,101 +43,22 @@ if (apiKey) {
   });
 }
 
-// Database JSON path
-const DB_PATH = path.join(process.cwd(), "products_db.json");
+// Database JSON path - use user_products_db.json which is ignored in .gitignore to prevent synchronization overwrites
+const DB_PATH = path.join(process.cwd(), "user_products_db.json");
+const OLD_DB_PATH = path.join(process.cwd(), "products_db.json");
+
+// Automatically migrate existing data from products_db.json if user_products_db.json doesn't exist yet
+if (!fs.existsSync(DB_PATH) && fs.existsSync(OLD_DB_PATH)) {
+  try {
+    fs.copyFileSync(OLD_DB_PATH, DB_PATH);
+    console.log("Migration successful: products_db.json copied to user_products_db.json");
+  } catch (err) {
+    console.error("Migration error:", err);
+  }
+}
 
 // Default initial database state
-const INITIAL_PRODUCTS = [
-  {
-    id: "prod-01",
-    code: "BLZ-01",
-    name: "COLD-WEATHER EXOSHELL",
-    price: 185000,
-    category: "CLOTHES",
-    stock: 5,
-    sizes: ["S", "M", "L", "XL", "XXL", "XXXL", "XXXXL"],
-    description: "HIGH-ALTITUDE SHIELD CONSTRUCTED FROM MIL-SPEC REINFORCED MEMBRANE. ASYMMETRIC WEATHERPROOF ZIP CLOSURES, COLLAPSIBLE RADAR HOOD SYSTEM, AND MODULAR STRAPPING MATRIX FOR MAXIMUM MOBILITY CONSTRAINTS.",
-    specs: [
-      "MIL-SPEC 3-LAYER EXOSHELL WATERPROOFING",
-      "ASYMMETRIC YKK AQUAGUARD ZIP MATRIX",
-      "COLLAPSIBLE RADAR-SHIELD HOOD CONSTRUCT",
-      "4-POINT ANCHOR TACTICAL STRAP SYSTEMS",
-      "COORDINATES // 6.4542° N, 3.3887° E LOGGED"
-    ],
-    image: "IMAGE_BLZ_01"
-  },
-  {
-    id: "prod-02",
-    code: "BLZ-02",
-    name: "THERMAL GRID HOOD",
-    price: 85000,
-    category: "CLOTHES",
-    stock: 12,
-    sizes: ["S", "M", "L", "XL", "XXL", "XXXL", "XXXXL"],
-    description: "HEAVYWEIGHT 480GSM COTTON-GRID FLEECE FORMULATED FOR STATIC DEGREES. FEATURES AN INTEGRATED SCUBA-PROFILE FACE SHIELD, DEEP-CARGO FRONT VENTRAL HOUSING, AND COATED D-RING REINFORCEMENTS.",
-    specs: [
-      "480GSM HEAVYWEIGHT COTTON MESH STRUCTURE",
-      "COLLAPSIBLE VENTILATED COMBAT FACE SHIELD",
-      "REINFORCED STEEL D-RING FASTENER SYSTEM",
-      "VENTRAL ENVELOPE UTILITY CARGO SYSTEM",
-      "WASH SPEC // REVERSE CYCLE COLD ONLY"
-    ],
-    image: "IMAGE_BLZ_02"
-  },
-  {
-    id: "prod-03",
-    code: "BLZ-03",
-    name: "UTILITY ARCHIVE CARGO",
-    price: 115000,
-    category: "PANTS",
-    stock: 8,
-    sizes: ["S", "M", "L", "XL", "XXL", "XXXL", "XXXXL"],
-    description: "STRUCTURAL MULTI-DIMENSIONAL TROUSERS IN HIGH-TENACITY NYLON RIPSTOP. DUAL OVERSIZED POCKET ARCHIVES WITH INTERIOR SUB-COMPARTMENTS AND RETRACTABLE ANKLE RESTRAINT HARDWARE.",
-    specs: [
-      "HIGH-TENACITY 500D NYLON RIPSTOP BASE",
-      "6-POCKET RETICULATED ARCHIVE HARNESSING",
-      "STEEL ANKLE CINCH RESTRAINT ADJUSTERS",
-      "ERGO-JOINT KNEE BENDING ARTICULATION",
-      "REINFORCED CRUTCH SEAMS FOR EXTREME STRAIN"
-    ],
-    image: "IMAGE_BLZ_03"
-  },
-  {
-    id: "prod-04",
-    code: "BLZ-04",
-    name: "MODULAR PLATFORM SHOE",
-    price: 240000,
-    category: "SHOES",
-    stock: 4,
-    sizes: ["38", "39", "40", "41", "42", "43", "44", "45", "46", "47"],
-    description: "TACTICAL PLATFORM FOOT CONSTRUCT FEATURING CHISELED GEOMETRIC OUTSOLE ARMATURE. WRAP-AROUND BALLISTIC STRAPPING HARDWARE WITH STEEL COUPLING SYSTEMS AND VULCANIZED REINFORCED TOE-CAPS.",
-    specs: [
-      "CHISELED GEOMETRIC HIGH-TRACTION MIDSOLE",
-      "1000D BALLISTIC NYLON & LEATHER HARNESS",
-      "VULCANIZED SHARP SHIELD TOE COATED PROTECTION",
-      "INDUSTRIAL QUICK-RELEASE COUPLER MECHANISMS",
-      "UNIT LOAD // MAXIMUM SHOCK COMPRESSION"
-    ],
-    image: "IMAGE_BLZ_04"
-  },
-  {
-    id: "prod-05",
-    code: "BLZ-05",
-    name: "TACTICAL SHIELD SLIPPER",
-    price: 45000,
-    category: "SLIPPERS",
-    stock: 10,
-    sizes: ["38", "39", "40", "41", "42", "43", "44", "45"],
-    description: "HIGH-PERFORMANCE BRUTALIST RECOVERY SLIPPERS DESIGNED FOR POST-OPERATION DEPLOYMENT. FEATURING AN ADJUSTABLE COUPLING FASTENER SYSTEM AND A HIGH-TRACTION HEAVY-DUTY OUTSOLE.",
-    specs: [
-      "VULCANIZED WATER-RESISTANT RUBBERIZED OUTSOLE",
-      "ADJUSTABLE QUICK-RELEASE COUPLING FASTENER STRAPS",
-      "ERCH-GRIP ANTI-SLIP INNER BED EMBOSSING",
-      "TACTICAL SLIPPER CONSTRUCT FOR RECOVERY DEPLOYMENT"
-    ],
-    image: "IMAGE_BLZ_05"
-  }
-];
+const INITIAL_PRODUCTS = [];
 
 const DEFAULT_SETTINGS = {
   whatsappNumber: "2348031234567", // Nigerian formatting

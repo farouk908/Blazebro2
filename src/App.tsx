@@ -185,7 +185,10 @@ export default function App() {
         try {
           const cached = localStorage.getItem('blazebro_products_cache');
           if (cached) {
-            setProducts(JSON.parse(cached));
+            const parsed = JSON.parse(cached);
+            const defaultIds = ['prod-01', 'prod-02', 'prod-03', 'prod-04', 'prod-05'];
+            const filtered = parsed.filter((p: any) => !defaultIds.includes(p.id));
+            setProducts(filtered);
           }
         } catch (e) {}
       }
@@ -622,7 +625,7 @@ export default function App() {
         body: JSON.stringify(updatedProduct)
       });
       if (res.ok) {
-        setSaveSuccessMessage(`STATUS // PRODUCT "${updatedProduct.name.toUpperCase()}" RECORD SAVED TO ARCHIVE.`);
+        setSaveSuccessMessage(`STATUS // PRODUCT "${updatedProduct.name.toUpperCase()}" RECORD SAVED.`);
         setTimeout(() => setSaveSuccessMessage(null), 5000);
         fetchProducts();
         setEditingProduct(null);
@@ -904,7 +907,7 @@ export default function App() {
                         onChange={(e) => setSortBy(e.target.value)}
                         className="bg-transparent border-none outline-none text-black font-mono text-[9px] uppercase font-bold cursor-pointer w-full focus:ring-0"
                       >
-                        <option value="RECENCY_DESC" className="bg-white text-black font-mono">01 // NEWEST ARCHIVE</option>
+                        <option value="RECENCY_DESC" className="bg-white text-black font-mono">01 // NEWEST PRODUCT</option>
                         <option value="PRICE_ASC" className="bg-white text-black font-mono">02 // VALUATION: LOW TO HIGH</option>
                         <option value="PRICE_DESC" className="bg-white text-black font-mono">03 // VALUATION: HIGH TO LOW</option>
                       </select>
@@ -1363,7 +1366,7 @@ export default function App() {
                           const res = await fetch('/api/supabase/sync', { method: 'POST' });
                           const data = await res.json();
                           if (res.ok) {
-                            setSupabaseSyncMessage("SUCCESS // ALL PRODUCT & SHOPPING DATA ARCHIVED TO SUPABASE PIPELINE.");
+                            setSupabaseSyncMessage("SUCCESS // ALL PRODUCT & SHOPPING DATA SAVED TO SUPABASE PIPELINE.");
                             fetchSupabaseStatus();
                             fetchProducts();
                             fetchSettings();
