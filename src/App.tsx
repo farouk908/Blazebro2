@@ -663,7 +663,7 @@ export default function App() {
     setEditingProduct({
       code: '',
       name: '',
-      category: 'TROUSERS',
+      category: 'T-SHIRT',
       price: 0,
       stock: 5,
       sizes: ['S', 'M', 'L'],
@@ -771,7 +771,7 @@ export default function App() {
     }
   };
 
-  const categories = ['ALL', 'CLOTHES', 'TROUSERS', 'SHOES', 'SLIPPERS', 'OUTERWEAR', 'TOPS', 'ACCESSORIES'];
+  const categories = ['ALL', 'SHOES', 'SNEAKERS', 'CORPORATE SHOES', 'SANDAL', 'SLIDE', 'T-SHIRT', 'DENIM JEAN'];
 
   const getRecencyScore = (p: Product) => {
     if (!p.id) return 0;
@@ -786,12 +786,23 @@ export default function App() {
     return 0;
   };
 
+  const matchesCategoryHelper = (productCat: string, targetCat: string) => {
+    const pCat = (productCat || '').toUpperCase().trim();
+    const tCat = targetCat.toUpperCase().trim();
+    if (tCat === 'ALL') return true;
+    if (tCat === 'SHOES') return pCat === 'SHOES' || pCat === 'FOOTWEAR';
+    if (tCat === 'SNEAKERS') return pCat === 'SNEAKERS' || pCat === 'SNEAKER';
+    if (tCat === 'CORPORATE SHOES') return pCat === 'CORPORATE SHOES' || pCat === 'CORPORATE';
+    if (tCat === 'SANDAL') return pCat === 'SANDAL' || pCat === 'SANDALS';
+    if (tCat === 'SLIDE') return pCat === 'SLIDE' || pCat === 'SLIDES' || pCat === 'SLIPPERS';
+    if (tCat === 'T-SHIRT') return pCat === 'T-SHIRT' || pCat === 'TSHIRT' || pCat === 'T-SHIRTS' || pCat === 'TOPS' || pCat === 'SHIRT' || pCat === 'CLOTHES';
+    if (tCat === 'DENIM JEAN') return pCat === 'DENIM JEAN' || pCat === 'DENIM' || pCat === 'JEANS' || pCat === 'JEAN' || pCat === 'TROUSERS' || pCat === 'PANTS';
+    return pCat === tCat;
+  };
+
   const filteredProducts = products
     .filter(p => {
-      const pCat = p.category.toUpperCase();
-      const matchesCategory = selectedCategory === 'ALL' || 
-        pCat === selectedCategory ||
-        (selectedCategory === 'TROUSERS' && pCat === 'PANTS');
+      const matchesCategory = matchesCategoryHelper(p.category, selectedCategory);
       const q = searchQuery.toLowerCase().trim();
       const matchesSearch = !q || 
         p.name.toLowerCase().includes(q) || 
@@ -815,11 +826,7 @@ export default function App() {
 
   const getCategoryCount = (cat: string) => {
     if (cat === 'ALL') return products.length;
-    return products.filter(p => {
-      const pCat = p.category.toUpperCase();
-      if (cat === 'TROUSERS') return pCat === 'PANTS' || pCat === 'TROUSERS';
-      return pCat === cat.toUpperCase();
-    }).length;
+    return products.filter(p => matchesCategoryHelper(p.category, cat)).length;
   };
 
   return (
@@ -1562,17 +1569,17 @@ export default function App() {
                     <div className="space-y-1">
                       <label className="text-[8px] text-zinc-400 uppercase font-bold block">CATEGORY</label>
                       <select 
-                        value={editingProduct.category || 'TROUSERS'} 
+                        value={editingProduct.category || 'T-SHIRT'} 
                         onChange={(e) => setEditingProduct({ ...editingProduct, category: e.target.value })}
                         className="w-full bg-zinc-50 border border-black/10 px-3 py-2 text-xs outline-none focus:border-black/40 uppercase"
                       >
-                        <option value="CLOTHES">CLOTHES</option>
-                        <option value="TROUSERS">TROUSERS</option>
                         <option value="SHOES">SHOES</option>
-                        <option value="SLIPPERS">SLIPPERS</option>
-                        <option value="OUTERWEAR">OUTERWEAR</option>
-                        <option value="TOPS">TOPS</option>
-                        <option value="ACCESSORIES">ACCESSORIES</option>
+                        <option value="SNEAKERS">SNEAKERS</option>
+                        <option value="CORPORATE SHOES">CORPORATE SHOES</option>
+                        <option value="SANDAL">SANDAL</option>
+                        <option value="SLIDE">SLIDE</option>
+                        <option value="T-SHIRT">T-SHIRT</option>
+                        <option value="DENIM JEAN">DENIM JEAN</option>
                       </select>
                     </div>
 
