@@ -663,7 +663,7 @@ export default function App() {
     setEditingProduct({
       code: '',
       name: '',
-      category: 'T-SHIRT',
+      category: 'CLOTHE',
       price: 0,
       stock: 5,
       sizes: ['S', 'M', 'L'],
@@ -771,7 +771,7 @@ export default function App() {
     }
   };
 
-  const categories = ['ALL', 'SHOES', 'SNEAKERS', 'CORPORATE SHOES', 'SANDAL', 'SLIDE', 'T-SHIRT', 'DENIM JEAN'];
+  const categories = ['ALL', 'SHOES', 'SNEAKERS', 'CORPORATE SHOES', 'SANDALS', 'SLIDE', 'SLIPPERS', 'CLOTHE', 'DENIM JEAN'];
 
   const getRecencyScore = (p: Product) => {
     if (!p.id) return 0;
@@ -793,9 +793,10 @@ export default function App() {
     if (tCat === 'SHOES') return pCat === 'SHOES' || pCat === 'FOOTWEAR';
     if (tCat === 'SNEAKERS') return pCat === 'SNEAKERS' || pCat === 'SNEAKER';
     if (tCat === 'CORPORATE SHOES') return pCat === 'CORPORATE SHOES' || pCat === 'CORPORATE';
-    if (tCat === 'SANDAL') return pCat === 'SANDAL' || pCat === 'SANDALS';
-    if (tCat === 'SLIDE') return pCat === 'SLIDE' || pCat === 'SLIDES' || pCat === 'SLIPPERS';
-    if (tCat === 'T-SHIRT') return pCat === 'T-SHIRT' || pCat === 'TSHIRT' || pCat === 'T-SHIRTS' || pCat === 'TOPS' || pCat === 'SHIRT' || pCat === 'CLOTHES';
+    if (tCat === 'SANDALS' || tCat === 'SANDAL') return pCat === 'SANDAL' || pCat === 'SANDALS';
+    if (tCat === 'SLIDE') return pCat === 'SLIDE' || pCat === 'SLIDES';
+    if (tCat === 'SLIPPERS') return pCat === 'SLIPPERS' || pCat === 'SLIPPER';
+    if (tCat === 'CLOTHE' || tCat === 'CLOTHES' || tCat === 'T-SHIRT') return pCat === 'CLOTHE' || pCat === 'CLOTHES' || pCat === 'T-SHIRT' || pCat === 'TSHIRT' || pCat === 'T-SHIRTS' || pCat === 'TOPS' || pCat === 'SHIRT';
     if (tCat === 'DENIM JEAN') return pCat === 'DENIM JEAN' || pCat === 'DENIM' || pCat === 'JEANS' || pCat === 'JEAN' || pCat === 'TROUSERS' || pCat === 'PANTS';
     return pCat === tCat;
   };
@@ -1569,16 +1570,17 @@ export default function App() {
                     <div className="space-y-1">
                       <label className="text-[8px] text-zinc-400 uppercase font-bold block">CATEGORY</label>
                       <select 
-                        value={editingProduct.category || 'T-SHIRT'} 
+                        value={editingProduct.category || 'CLOTHE'} 
                         onChange={(e) => setEditingProduct({ ...editingProduct, category: e.target.value })}
                         className="w-full bg-zinc-50 border border-black/10 px-3 py-2 text-xs outline-none focus:border-black/40 uppercase"
                       >
                         <option value="SHOES">SHOES</option>
                         <option value="SNEAKERS">SNEAKERS</option>
                         <option value="CORPORATE SHOES">CORPORATE SHOES</option>
-                        <option value="SANDAL">SANDAL</option>
+                        <option value="SANDALS">SANDALS</option>
                         <option value="SLIDE">SLIDE</option>
-                        <option value="T-SHIRT">T-SHIRT</option>
+                        <option value="SLIPPERS">SLIPPERS</option>
+                        <option value="CLOTHE">CLOTHE</option>
                         <option value="DENIM JEAN">DENIM JEAN</option>
                       </select>
                     </div>
