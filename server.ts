@@ -8,8 +8,8 @@ import { createClient } from "@supabase/supabase-js";
 const app = express();
 const PORT = 3000;
 
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ limit: '50mb', extended: true }));
+app.use(express.json({ limit: '15mb' }));
+app.use(express.urlencoded({ limit: '15mb', extended: true }));
 
 // Add Cache-Control middleware to prevent mobile and desktop browsers from aggressively caching API responses
 app.use((req, res, next) => {
@@ -112,7 +112,7 @@ function loadLocalDb() {
 }
 
 function saveLocalDb(data: any) {
-  fs.writeFile(DB_PATH, JSON.stringify(data, null, 2), "utf-8", (err) => {
+  fs.writeFile(DB_PATH, JSON.stringify(data), "utf-8", (err) => {
     if (err) {
       console.error("Error saving local products database:", err);
     }
@@ -128,32 +128,26 @@ async function saveToSupabase(key: string, value: any) {
 
     if (error) {
       isSupabaseOnline = false; // Disable sync to avoid repeatedly waiting on error timeouts
-      const isFetchFailed = error.message && error.message.includes("fetch failed");
-      if (isFetchFailed) {
-        console.warn(`Supabase network sync suspended due to connection failure: ${error.message}`);
-      } else {
-        console.warn(`Supabase sync suspended due to table/schema error: ${error.message}`);
-      }
+      console.log(`[Supabase Info] Storage sync suspended for "${key}": ${error.message || 'Timeout/Unavailable'}`);
     }
   } catch (err: any) {
     isSupabaseOnline = false; // Disable sync to avoid repeatedly waiting on error timeouts
-    const isFetchFailed = err.message && err.message.includes("fetch failed");
-    if (isFetchFailed) {
-      console.warn(`Supabase network sync suspended due to connection failure: ${err.message}`);
-    } else {
-      console.warn(`Failed to save ${key} to Supabase:`, err.message);
+    console.log(`[Supabase Info] Storage sync error for "${key}": ${err?.message || 'Offline'}`);
+  }
+}
+
+async function saveToSupabaseKeys(data: any, keys: string[]) {
+  if (!supabase || !isSupabaseOnline) return;
+  for (const key of keys) {
+    if (data[key] !== undefined) {
+      await saveToSupabase(key, data[key]);
+      if (!isSupabaseOnline) break;
     }
   }
 }
 
 async function saveToSupabaseAll(data: any) {
-  if (!supabase || !isSupabaseOnline) return;
-  await Promise.all([
-    saveToSupabase("products", data.products),
-    saveToSupabase("settings", data.settings),
-    saveToSupabase("stats", data.stats),
-    saveToSupabase("orders", data.orders || [])
-  ]);
+  await saveToSupabaseKeys(data, ["products", "settings", "stats", "orders"]);
 }
 
 async function initDbFromSupabase() {
@@ -172,12 +166,7 @@ async function initDbFromSupabase() {
 
     if (error) {
       isSupabaseOnline = false; // Disable to prevent repeated failure timeouts
-      const isFetchFailed = error.message && error.message.includes("fetch failed");
-      if (isFetchFailed) {
-        console.warn("Supabase load failed due to connection failure. Falling back to local JSON db.", error.message);
-      } else {
-        console.warn("Supabase table error or not found. Falling back to local JSON db.", error.message);
-      }
+      console.log(`[Supabase Info] Load bypassed (${error.message || 'Offline'}). Using local JSON storage.`);
       dbCache = loadLocalDb();
       return;
     }
@@ -207,12 +196,7 @@ async function initDbFromSupabase() {
     }
   } catch (err: any) {
     isSupabaseOnline = false;
-    const isFetchFailed = err.message && err.message.includes("fetch failed");
-    if (isFetchFailed) {
-      console.warn("Failed to fetch from Supabase due to connection failure:", err.message);
-    } else {
-      console.error("Failed to fetch from Supabase:", err.message);
-    }
+    console.log(`[Supabase Info] Initialization bypassed. Using local JSON storage.`);
     dbCache = loadLocalDb();
   }
 }
@@ -226,12 +210,13 @@ function loadDb() {
 }
 
 // Save state function
-function saveDb(data: any) {
+function saveDb(data: any, keysToSync?: string[]) {
   dbCache = data;
   saveLocalDb(data);
-  if (supabase) {
-    saveToSupabaseAll(data).catch(err => {
-      console.error("Async Supabase save failed:", err);
+  if (supabase && isSupabaseOnline) {
+    const keys = keysToSync || ["products", "settings", "stats", "orders"];
+    saveToSupabaseKeys(data, keys).catch(() => {
+      isSupabaseOnline = false;
     });
   }
 }
@@ -259,7 +244,7 @@ app.post("/api/products", (req, res) => {
       db.products.push(product);
     }
   }
-  saveDb(db);
+  saveDb(db, ["products"]);
   res.json({ success: true, product });
 });
 
@@ -267,7 +252,7 @@ app.delete("/api/products/:id", (req, res) => {
   const db = loadDb();
   const { id } = req.params;
   db.products = db.products.filter((p: any) => p.id !== id);
-  saveDb(db);
+  saveDb(db, ["products"]);
   res.json({ success: true });
 });
 
@@ -279,7 +264,7 @@ app.get("/api/settings", (req, res) => {
 app.post("/api/settings", (req, res) => {
   const db = loadDb();
   db.settings = { ...db.settings, ...req.body };
-  saveDb(db);
+  saveDb(db, ["settings"]);
   res.json({ success: true, settings: db.settings });
 });
 
@@ -291,7 +276,7 @@ app.get("/api/stats", (req, res) => {
 app.post("/api/stats/increment-views", (req, res) => {
   const db = loadDb();
   db.stats.views = (db.stats.views || 0) + 1;
-  saveDb(db);
+  saveDb(db, ["stats"]);
   res.json(db.stats);
 });
 
@@ -313,7 +298,7 @@ app.post("/api/orders", (req, res) => {
   db.stats.whatsappClicks = (db.stats.whatsappClicks || 0) + 1;
   db.stats.potentialRevenue = (db.stats.potentialRevenue || 0) + order.total;
   
-  saveDb(db);
+  saveDb(db, ["orders", "stats"]);
   res.json({ success: true, order });
 });
 
