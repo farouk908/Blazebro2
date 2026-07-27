@@ -109,17 +109,7 @@ export default function App() {
   const [orders, setOrders] = useState<Order[]>([]);
 
   // Supabase Integration States
-  interface SupabaseStatus {
-    configured: boolean;
-    url: string;
-    connected: boolean;
-    error: string | null;
-    sql: string;
-  }
-  const [supabaseStatus, setSupabaseStatus] = useState<SupabaseStatus | null>(null);
-  const [isSyncingSupabase, setIsSyncingSupabase] = useState(false);
-  const [supabaseSyncMessage, setSupabaseSyncMessage] = useState<string | null>(null);
-
+  
   // Navigation / Views
   const [activeView, useStateView] = useState<'home' | 'shop' | 'admin'>('home');
   const setActiveView = (view: 'home' | 'shop' | 'admin') => {
@@ -156,7 +146,6 @@ export default function App() {
     fetchStats();
     fetchOrders();
     incrementViews();
-    fetchSupabaseStatus();
 
     // Check hash on mount to support direct entry to secret pages (like #admin)
     const initialHash = window.location.hash;
@@ -318,15 +307,6 @@ export default function App() {
     }
   };
 
-  const fetchSupabaseStatus = async () => {
-    try {
-      const res = await fetch('/api/supabase/status');
-      const data = await res.json();
-      setSupabaseStatus(data);
-    } catch (err) {
-      console.error("Error loading Supabase status:", err);
-    }
-  };
 
   // Dynamic Product Page Routing Helpers
   const selectProduct = (product: Product) => {
@@ -1435,117 +1415,7 @@ export default function App() {
               </form>
             </div>
 
-            {/* Supabase Integration Panel */}
-            <div className="border border-black/10 p-6 bg-white space-y-4 text-left">
-              <h3 className="text-xs font-bold text-black border-b border-black/10 pb-2 flex items-center justify-between">
-                <span className="flex items-center gap-2">
-                  <Database size={14} /> SUPABASE CLOUD SYNC CONTROLLER
-                </span>
-                <span className={`text-[9px] px-2 py-0.5 font-bold uppercase tracking-widest ${supabaseStatus?.connected ? 'bg-emerald-500/10 text-emerald-600' : 'bg-rose-500/10 text-rose-600'}`}>
-                  {supabaseStatus?.connected ? '● CONNECTED' : '○ DISCONNECTED'}
-                </span>
-              </h3>
-
-              {!supabaseStatus?.configured ? (
-                <div className="bg-zinc-50 border border-amber-500/10 p-4 space-y-3">
-                  <p className="text-[11px] text-zinc-600 leading-relaxed uppercase font-mono">
-                    // WARNING: SUPABASE ENVIRONMENT VARIABLES NOT DETECTED.
-                  </p>
-                  <p className="text-xs text-zinc-500">
-                    To enable persistent cloud storage, add <code className="bg-zinc-200 px-1 py-0.5 rounded text-[10px]">SUPABASE_URL</code> and <code className="bg-zinc-200 px-1 py-0.5 rounded text-[10px]">SUPABASE_ANON_KEY</code> to your environment settings.
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                    <div className="space-y-1">
-                      <span className="text-[8px] text-zinc-400 uppercase font-bold block">SUPABASE ENDPOINT</span>
-                      <span className="font-mono bg-zinc-50 border border-black/5 px-3 py-2 block truncate text-[11px]">
-                        {supabaseStatus.url}
-                      </span>
-                    </div>
-                    <div className="space-y-1">
-                      <span className="text-[8px] text-zinc-400 uppercase font-bold block">CONNECTION STATUS</span>
-                      <div className="bg-zinc-50 border border-black/5 px-3 py-2 flex items-center justify-between text-[11px]">
-                        <span className="font-mono">{supabaseStatus.connected ? 'ACTIVE PIPELINE' : 'OFFLINE OR TABLE MISSING'}</span>
-                        <button 
-                          onClick={fetchSupabaseStatus}
-                          className="text-[10px] uppercase font-bold text-accent hover:underline flex items-center gap-1 cursor-pointer"
-                        >
-                          <RefreshCw size={10} /> RE-CHECK
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-
-                  {supabaseStatus.error && (
-                    <div className="bg-rose-50 border border-rose-200 p-4 space-y-3">
-                      <p className="text-[10px] text-rose-600 uppercase font-mono font-bold">
-                        // PIPELINE ERROR: {supabaseStatus.error}
-                      </p>
-                      <div className="space-y-2">
-                        <p className="text-xs text-zinc-600">
-                          Please initialize the required table by running this SQL script in your <strong>Supabase SQL Editor</strong>:
-                        </p>
-                        <pre className="bg-zinc-900 text-zinc-300 p-3 text-[10px] font-mono overflow-x-auto whitespace-pre rounded select-all border border-black/20 leading-relaxed">
-                          {supabaseStatus.sql}
-                        </pre>
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="flex flex-wrap items-center gap-3">
-                    <button 
-                      onClick={async () => {
-                        setIsSyncingSupabase(true);
-                        setSupabaseSyncMessage(null);
-                        try {
-                          const res = await fetch('/api/supabase/sync', { method: 'POST' });
-                          const data = await res.json();
-                          if (res.ok) {
-                            setSupabaseSyncMessage("SUCCESS // ALL PRODUCT & SHOPPING DATA SAVED TO SUPABASE PIPELINE.");
-                            fetchSupabaseStatus();
-                            fetchProducts();
-                            fetchSettings();
-                            fetchStats();
-                            fetchOrders();
-                          } else {
-                            setSupabaseSyncMessage(`ERROR // SYNC FAILURE: ${data.error}`);
-                          }
-                        } catch (err: any) {
-                          setSupabaseSyncMessage(`ERROR // PIPELINE FAILURE: ${err.message}`);
-                        } finally {
-                          setIsSyncingSupabase(false);
-                        }
-                      }}
-                      disabled={isSyncingSupabase}
-                      className="bg-black text-white hover:bg-accent hover:text-white transition-colors px-6 py-2.5 text-[10px] uppercase font-bold tracking-widest disabled:opacity-50 flex items-center gap-2 cursor-pointer"
-                      style={{ clipPath: 'polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px))' }}
-                    >
-                      {isSyncingSupabase ? (
-                        <>
-                          <RefreshCw className="animate-spin" size={12} />
-                          SYNCING DATA TO CLOUD...
-                        </>
-                      ) : (
-                        <>
-                          <CloudLightning size={12} />
-                          FORCE EXPORT LOCAL TO SUPABASE
-                        </>
-                      )}
-                    </button>
-                  </div>
-
-                  {supabaseSyncMessage && (
-                    <p className={`text-[10px] font-mono font-bold uppercase ${supabaseSyncMessage.startsWith('ERROR') ? 'text-rose-600' : 'text-emerald-600'}`}>
-                      {supabaseSyncMessage}
-                    </p>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* Product Registry Operations */}
+{/* Product Registry Operations */}
             <div className="border border-black/10 p-6 bg-white space-y-4 text-left">
               <div className="flex justify-between items-center border-b border-black/10 pb-2">
                 <h3 className="text-xs font-bold text-black flex items-center gap-2">

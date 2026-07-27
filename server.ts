@@ -3,7 +3,6 @@ import path from "path";
 import fs from "fs";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI } from "@google/genai";
-import { createClient } from "@supabase/supabase-js";
 import { v2 as cloudinary } from "cloudinary";
 import "dotenv/config";
 import crypto from "crypto";
@@ -34,24 +33,6 @@ app.use((req, res, next) => {
   }
   next();
 });
-
-// Initialize Supabase Client (Lazy Load)
-const supabaseUrl = process.env.SUPABASE_URL;
-const supabaseAnonKey = process.env.SUPABASE_ANON_KEY;
-let supabase: any = null;
-let isSupabaseOnline = true;
-
-if (supabaseUrl && supabaseAnonKey && !supabaseUrl.includes("placeholder") && !supabaseAnonKey.includes("placeholder") && supabaseUrl !== "" && supabaseAnonKey !== "") {
-  try {
-    supabase = createClient(supabaseUrl, supabaseAnonKey);
-    console.log("Supabase initial setup successful.");
-  } catch (err) {
-    console.error("Failed to initialize Supabase client:", err);
-    isSupabaseOnline = false;
-  }
-} else {
-  isSupabaseOnline = false;
-}
 
 // Initialize Gemini Client
 const apiKey = process.env.GEMINI_API_KEY;
@@ -132,88 +113,6 @@ function saveLocalDb(data: any) {
   });
 }
 
-async function saveToSupabase(key: string, value: any) {
-  if (!supabase || !isSupabaseOnline) return;
-  try {
-    const { error } = await supabase
-      .from("blazebro_store_data")
-      .upsert({ key, value }, { onConflict: "key" });
-
-    if (error) {
-      isSupabaseOnline = false; // Disable sync to avoid repeatedly waiting on error timeouts
-      console.log(`[Supabase Info] Storage sync suspended for "${key}": ${error.message || 'Timeout/Unavailable'}`);
-    }
-  } catch (err: any) {
-    isSupabaseOnline = false; // Disable sync to avoid repeatedly waiting on error timeouts
-    console.log(`[Supabase Info] Storage sync error for "${key}": ${err?.message || 'Offline'}`);
-  }
-}
-
-async function saveToSupabaseKeys(data: any, keys: string[]) {
-  if (!supabase || !isSupabaseOnline) return;
-  for (const key of keys) {
-    if (data[key] !== undefined) {
-      await saveToSupabase(key, data[key]);
-      if (!isSupabaseOnline) break;
-    }
-  }
-}
-
-async function saveToSupabaseAll(data: any) {
-  await saveToSupabaseKeys(data, ["products", "settings", "stats", "orders"]);
-}
-
-async function initDbFromSupabase() {
-  if (!supabase) {
-    console.log("Supabase not configured. Using local JSON database.");
-    dbCache = loadLocalDb();
-    isSupabaseOnline = false;
-    return;
-  }
-
-  try {
-    console.log("Supabase configured! Attempting to load data...");
-    const { data, error } = await supabase
-      .from("blazebro_store_data")
-      .select("*");
-
-    if (error) {
-      isSupabaseOnline = false; // Disable to prevent repeated failure timeouts
-      console.log(`[Supabase Info] Load bypassed (${error.message || 'Offline'}). Using local JSON storage.`);
-      dbCache = loadLocalDb();
-      return;
-    }
-
-    if (data && data.length > 0) {
-      const reconstructed: any = {
-        products: INITIAL_PRODUCTS,
-        settings: DEFAULT_SETTINGS,
-        stats: INITIAL_STATS,
-        orders: []
-      };
-
-      data.forEach((row: any) => {
-        if (row.key === "products") reconstructed.products = row.value;
-        if (row.key === "settings") reconstructed.settings = row.value;
-        if (row.key === "stats") reconstructed.stats = row.value;
-        if (row.key === "orders") reconstructed.orders = row.value;
-      });
-
-      dbCache = reconstructed;
-      isSupabaseOnline = true;
-      console.log("Loaded state successfully from Supabase!");
-    } else {
-      console.log("Supabase table is empty. Initializing with local JSON data...");
-      dbCache = loadLocalDb();
-      await saveToSupabaseAll(dbCache);
-    }
-  } catch (err: any) {
-    isSupabaseOnline = false;
-    console.log(`[Supabase Info] Initialization bypassed. Using local JSON storage.`);
-    dbCache = loadLocalDb();
-  }
-}
-
 // Load state function
 function loadDb() {
   if (!dbCache) {
@@ -226,13 +125,7 @@ function loadDb() {
 function saveDb(data: any, keysToSync?: string[]) {
   dbCache = data;
   saveLocalDb(data);
-  if (supabase && isSupabaseOnline) {
-    const keys = keysToSync || ["products", "settings", "stats", "orders"];
-    saveToSupabaseKeys(data, keys).catch(() => {
-      isSupabaseOnline = false;
-    });
   }
-}
 
 // API Routes
 app.get("/api/products", (req, res) => {
@@ -416,85 +309,8 @@ app.post("/api/ai/describe", async (req, res) => {
   }
 });
 
-// Supabase endpoints
-app.get("/api/supabase/status", async (req, res) => {
-  const configured = !!(process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY && !process.env.SUPABASE_URL.includes("placeholder"));
-  let connected = false;
-  let errorMsg: string | null = null;
-
-  if (configured && supabase) {
-    try {
-      const { data, error } = await supabase.from("blazebro_store_data").select("key").limit(1);
-      if (error) {
-        errorMsg = error.message;
-        const isFetchFailed = errorMsg && errorMsg.includes("fetch failed");
-        if (isFetchFailed) {
-          isSupabaseOnline = false;
-        }
-        if (error.code === "PGRST116" || error.message.includes("does not exist") || error.message.includes("relation")) {
-          errorMsg = "Table 'blazebro_store_data' does not exist in your Supabase database.";
-        }
-      } else {
-        connected = true;
-        isSupabaseOnline = true;
-      }
-    } catch (err: any) {
-      errorMsg = err.message;
-      const isFetchFailed = errorMsg && errorMsg.includes("fetch failed");
-      if (isFetchFailed) {
-        isSupabaseOnline = false;
-      }
-    }
-  }
-
-  res.json({
-    configured,
-    url: process.env.SUPABASE_URL || "",
-    connected: connected && isSupabaseOnline,
-    error: errorMsg,
-    sql: `CREATE TABLE blazebro_store_data (
-  key TEXT PRIMARY KEY,
-  value JSONB
-);
-
--- Enable Row Level Security (RLS) but allow anonymous access for prototype simplicity
-ALTER TABLE blazebro_store_data ENABLE ROW LEVEL SECURITY;
-
-CREATE POLICY "Allow public read/write" 
-ON blazebro_store_data 
-FOR ALL 
-USING (true) 
-WITH CHECK (true);`
-  });
-});
-
-app.post("/api/supabase/sync", async (req, res) => {
-  if (!supabase) {
-    return res.status(400).json({ error: "Supabase is not configured." });
-  }
-
-  // Force online flag to retry the connection
-  isSupabaseOnline = true;
-
-  try {
-    const db = loadDb();
-    await saveToSupabaseAll(db);
-    
-    if (!isSupabaseOnline) {
-      return res.status(502).json({ error: "Supabase connection failed during synchronization. Please check your credentials and network connection." });
-    }
-    
-    res.json({ success: true, message: "Successfully synced all local data to Supabase!" });
-  } catch (err: any) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
 // Vite & Static file handler
 async function start() {
-  // Initialize database from Supabase on start
-  await initDbFromSupabase();
-
   if (process.env.NODE_ENV !== "production") {
     const vite = await createViteServer({
       server: { middlewareMode: true },
