@@ -636,11 +636,16 @@ export default function App() {
         if (data.success && data.url) {
           return data.url;
         }
+      } else {
+        const errData = await response.json().catch(() => ({}));
+        console.error("Cloud upload server error:", errData);
+        alert(`Image upload failed: ${errData.error || response.statusText}`);
       }
     } catch (err) {
-      console.error("Cloud upload failed, falling back to local base64:", err);
+      console.error("Cloud upload request failed:", err);
+      alert("Network error during image upload.");
     }
-    return base64Data;
+    return null; // Do not fallback to base64 to prevent database bloat
   };
 
   const handleMediaFiles = async (files: FileList) => {
