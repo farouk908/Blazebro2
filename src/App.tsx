@@ -623,40 +623,70 @@ export default function App() {
     });
   };
 
-  const handleMediaFiles = (files: FileList) => {
+  const uploadMediaToCloud = async (mediaType: 'image' | 'video', base64Data: string) => {
+    if (mediaType !== 'image') return base64Data;
+    try {
+      const response = await fetch('/api/upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image: base64Data })
+      });
+      if (response.ok) {
+        const data = await response.json();
+        if (data.success && data.url) {
+          return data.url;
+        }
+      }
+    } catch (err) {
+      console.error("Cloud upload failed, falling back to local base64:", err);
+    }
+    return base64Data;
+  };
+
+  const handleMediaFiles = async (files: FileList) => {
     const filePromises = Array.from(files).map((file) => compressMediaFile(file));
 
-    Promise.all(filePromises)
-      .then((results) => {
-        setEditingProduct(prev => {
-          if (!prev) return prev;
-          
-          const currentImages = prev.images || (prev.image ? [prev.image] : []);
-          const currentVideos = prev.videos || [];
-          
-          const newImages = [...currentImages];
-          const newVideos = [...currentVideos];
-          let coverImage = prev.image;
+    try {
+      const results = await Promise.all(filePromises);
+      
+      const uploadPromises = results.map(async ({ type, result }) => {
+        if (!result) return { type, result };
+        const uploadedUrl = await uploadMediaToCloud(type, result);
+        return { type, result: uploadedUrl };
+      });
+      
+      const uploadedResults = await Promise.all(uploadPromises);
 
-          results.forEach(({ type, result }) => {
-            if (!result) return;
-            if (type === 'image') {
-              newImages.push(result);
-              if (!coverImage) coverImage = result;
-            } else if (type === 'video') {
-              newVideos.push(result);
-            }
-          });
+      setEditingProduct(prev => {
+        if (!prev) return prev;
+        
+        const currentImages = prev.images || (prev.image ? [prev.image] : []);
+        const currentVideos = prev.videos || [];
+        
+        const newImages = [...currentImages];
+        const newVideos = [...currentVideos];
+        let coverImage = prev.image;
 
-          return {
-            ...prev,
-            image: coverImage,
-            images: newImages,
-            videos: newVideos,
-          };
+        uploadedResults.forEach(({ type, result }) => {
+          if (!result) return;
+          if (type === 'image') {
+            newImages.push(result);
+            if (!coverImage) coverImage = result;
+          } else if (type === 'video') {
+            newVideos.push(result);
+          }
         });
-      })
-      .catch((err) => console.error("Error loading multiple media assets:", err));
+
+        return {
+          ...prev,
+          image: coverImage,
+          images: newImages,
+          videos: newVideos,
+        };
+      });
+    } catch (err) {
+      console.error("Error loading multiple media assets:", err);
+    }
   };
 
   const startNewProduct = () => {

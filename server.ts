@@ -4,12 +4,23 @@ import fs from "fs";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI } from "@google/genai";
 import { createClient } from "@supabase/supabase-js";
+import { v2 as cloudinary } from "cloudinary";
 
 const app = express();
 const PORT = 3000;
 
 app.use(express.json({ limit: '15mb' }));
 app.use(express.urlencoded({ limit: '15mb', extended: true }));
+
+// Configure Cloudinary
+if (process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET) {
+  cloudinary.config({
+    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+    api_key: process.env.CLOUDINARY_API_KEY,
+    api_secret: process.env.CLOUDINARY_API_SECRET
+  });
+}
+
 
 // Add Cache-Control middleware to prevent mobile and desktop browsers from aggressively caching API responses
 app.use((req, res, next) => {
@@ -300,6 +311,32 @@ app.post("/api/orders", (req, res) => {
   
   saveDb(db, ["orders", "stats"]);
   res.json({ success: true, order });
+});
+
+// Image upload endpoint via Cloudinary
+app.post("/api/upload", async (req, res) => {
+  try {
+    const { image } = req.body;
+    
+    if (!process.env.CLOUDINARY_CLOUD_NAME || !process.env.CLOUDINARY_API_KEY || !process.env.CLOUDINARY_API_SECRET) {
+      return res.status(503).json({ error: "Cloudinary is not configured. Please add the Cloudinary API keys to .env." });
+    }
+
+    if (!image) {
+      return res.status(400).json({ error: "No image provided" });
+    }
+
+    // Upload to cloudinary
+    const result = await cloudinary.uploader.upload(image, {
+      folder: "blazebro_uploads",
+      resource_type: "auto"
+    });
+
+    res.json({ success: true, url: result.secure_url });
+  } catch (error: any) {
+    console.error("Cloudinary upload error:", error);
+    res.status(500).json({ error: error.message || "Failed to upload image to cloud" });
+  }
 });
 
 // Gemini endpoints
