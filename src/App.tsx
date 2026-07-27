@@ -626,20 +626,32 @@ export default function App() {
   const uploadMediaToCloud = async (mediaType: 'image' | 'video', base64Data: string) => {
     if (mediaType !== 'image') return base64Data;
     try {
-      const response = await fetch('/api/upload', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ image: base64Data })
+      // 1. Get signature from server
+      const sigRes = await fetch('/api/cloudinary-signature');
+      const sigData = await sigRes.json();
+      
+      if (!sigRes.ok) throw new Error(sigData.error || "Failed to get signature");
+
+      // 2. Upload directly to Cloudinary
+      const formData = new FormData();
+      formData.append("file", base64Data);
+      formData.append("api_key", sigData.apiKey);
+      formData.append("timestamp", sigData.timestamp);
+      formData.append("signature", sigData.signature);
+      formData.append("folder", sigData.folder);
+
+      const uploadRes = await fetch(`https://api.cloudinary.com/v1_1/${sigData.cloudName}/image/upload`, {
+        method: "POST",
+        body: formData
       });
-      if (response.ok) {
-        const data = await response.json();
-        if (data.success && data.url) {
-          return data.url;
-        }
+
+      const uploadData = await uploadRes.json();
+
+      if (uploadRes.ok && uploadData.secure_url) {
+        return uploadData.secure_url;
       } else {
-        const errData = await response.json().catch(() => ({}));
-        console.error("Cloud upload server error:", errData);
-        alert(`Image upload failed: ${errData.error || response.statusText}`);
+        console.error("Cloudinary upload error:", uploadData);
+        alert(`Image upload failed: ${uploadData.error?.message || 'Unknown error'}`);
       }
     } catch (err) {
       console.error("Cloud upload request failed:", err);
