@@ -208,31 +208,30 @@ app.post("/api/orders", (req, res) => {
   res.json({ success: true, order });
 });
 
-function generateCloudinarySignature(params: Record<string, string>, apiSecret: string) {
-  const sortedKeys = Object.keys(params).sort();
-  const signString = sortedKeys.map(key => `${key}=${params[key]}`).join('&') + apiSecret;
-  return crypto.createHash('sha1').update(signString).digest('hex');
-}
+// Image upload endpoint via Cloudinary API proxy
+app.post("/api/upload", async (req, res) => {
+  try {
+    const { image } = req.body;
+    
+    if (!process.env.CLOUDINARY_CLOUD_NAME || !process.env.CLOUDINARY_API_KEY || !process.env.CLOUDINARY_API_SECRET) {
+      return res.status(503).json({ error: "Cloudinary is not configured. Please add the Cloudinary API keys to .env." });
+    }
 
-// Generate signature for direct client-side upload to Cloudinary
-app.get("/api/cloudinary-signature", (req, res) => {
-  if (!process.env.CLOUDINARY_CLOUD_NAME || !process.env.CLOUDINARY_API_KEY || !process.env.CLOUDINARY_API_SECRET) {
-    return res.status(503).json({ error: "Cloudinary is not configured. Please add the Cloudinary API keys to .env." });
+    if (!image) {
+      return res.status(400).json({ error: "No image provided" });
+    }
+
+    // Upload to cloudinary directly from backend
+    const result = await cloudinary.uploader.upload(image, {
+      folder: "blazebro_uploads",
+      resource_type: "auto"
+    });
+
+    res.json({ success: true, url: result.secure_url });
+  } catch (error: any) {
+    console.error("Cloudinary upload error:", error);
+    res.status(500).json({ error: error.message || "Failed to upload image to cloud" });
   }
-
-  const timestamp = Math.round(new Date().getTime() / 1000).toString();
-  const folder = "blazebro_uploads";
-  
-  const signature = generateCloudinarySignature({ folder, timestamp }, process.env.CLOUDINARY_API_SECRET);
-
-  res.json({
-    success: true,
-    signature,
-    timestamp,
-    folder,
-    cloudName: process.env.CLOUDINARY_CLOUD_NAME,
-    apiKey: process.env.CLOUDINARY_API_KEY
-  });
 });
 
 // Gemini endpoints
