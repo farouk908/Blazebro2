@@ -221,6 +221,13 @@ app.post("/api/upload", async (req, res) => {
       return res.status(400).json({ error: "No image provided" });
     }
 
+    // Configure cloudinary instance for this specific request
+    cloudinary.config({
+      cloud_name: process.env.CLOUDINARY_CLOUD_NAME.replace(/,/g, '').replace(/"/g, '').trim(),
+      api_key: process.env.CLOUDINARY_API_KEY.replace(/,/g, '').replace(/"/g, '').trim(),
+      api_secret: process.env.CLOUDINARY_API_SECRET.replace(/,/g, '').replace(/"/g, '').trim()
+    });
+
     // Upload to cloudinary directly from backend
     const result = await cloudinary.uploader.upload(image, {
       folder: "blazebro_uploads",
