@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "tsx server.ts",
     "build": "NODE_OPTIONS='--max-old-space-size=384' vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs",
+    "postinstall": "npm run build",
     "start": "node --max-old-space-size=384 dist/server.cjs",
     "clean": "rm -rf dist products_db.json",
     "lint": "tsc --noEmit"
