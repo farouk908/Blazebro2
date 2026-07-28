@@ -1,3 +1,4 @@
+import LZString from 'lz-string';
 import { useState, useEffect, FormEvent } from 'react';
 import HomePage from './components/HomePage';
 import { Store } from 'lucide-react';
@@ -50,14 +51,32 @@ const imageMap: Record<string, string> = {
 };
 
 // Safe wrapper for localStorage.setItem to handle QuotaExceededError and avoid breaking the application
+const safeGetLocalStorage = (key: string) => {
+  const data = localStorage.getItem(key);
+  if (!data) return null;
+  // If it starts with '{' or '[', it's probably uncompressed JSON from the old version
+  if (data.startsWith('{') || data.startsWith('[')) {
+    return data;
+  }
+  try {
+    return LZString.decompressFromUTF16(data) || data;
+  } catch (e) {
+    return data;
+  }
+};
+
 const safeSetLocalStorage = (key: string, value: string) => {
   try {
-    localStorage.setItem(key, value);
+    const compressed = LZString.compressToUTF16(value);
+    if (compressed.length > 2000000) {
+      console.warn(`[LocalStorage Warning] Skipping cache for "${key}", compressed payload too large (${(compressed.length / 1024 / 1024).toFixed(2)} MB)`);
+      return;
+    }
+    localStorage.setItem(key, compressed);
   } catch (e) {
     console.warn(`[LocalStorage Warning] Failed to set "${key}" (quota exceeded):`, e);
-    // If quota exceeded, we attempt to free up space by evicting the general product cache first
     try {
-      if (key !== 'blazebro_custom_products') {
+      if (key !== 'blazebro_products_cache') {
         localStorage.removeItem('blazebro_products_cache');
       }
     } catch (clearError) {}
@@ -68,7 +87,7 @@ export default function App() {
   // Storefront catalog & state
   const [products, setProducts] = useState<Product[]>(() => {
     try {
-      const cached = localStorage.getItem('blazebro_products_cache');
+      const cached = safeGetLocalStorage('blazebro_products_cache');
       return cached ? JSON.parse(cached) : [];
     } catch (e) {
       return [];
@@ -95,7 +114,7 @@ export default function App() {
       storeDiscount: 0
     };
     try {
-      const cached = localStorage.getItem('blazebro_settings_cache');
+      const cached = safeGetLocalStorage('blazebro_settings_cache');
       return cached ? JSON.parse(cached) : defaults;
     } catch (e) {
       return defaults;
@@ -187,7 +206,7 @@ export default function App() {
       // Instantly load from cache first if the current state is empty to prevent blank screen
       if (!products || products.length === 0) {
         try {
-          const cached = localStorage.getItem('blazebro_products_cache');
+          const cached = safeGetLocalStorage('blazebro_products_cache');
           if (cached) {
             const parsed = JSON.parse(cached);
             const defaultIds = ['prod-01', 'prod-02', 'prod-03', 'prod-04', 'prod-05'];
@@ -203,7 +222,7 @@ export default function App() {
       // Get custom products from localStorage
       let customProducts: Product[] = [];
       try {
-        const stored = localStorage.getItem('blazebro_custom_products');
+        const stored = safeGetLocalStorage('blazebro_custom_products');
         if (stored) {
           customProducts = JSON.parse(stored);
         }
@@ -252,7 +271,7 @@ export default function App() {
       console.error("Error loading products:", err);
       // Fallback: render from client cache if server is temporarily unreachable or slow
       try {
-        const cached = localStorage.getItem('blazebro_products_cache');
+        const cached = safeGetLocalStorage('blazebro_products_cache');
         if (cached) {
           setProducts(JSON.parse(cached));
         }
@@ -269,7 +288,7 @@ export default function App() {
     } catch (err) {
       console.error("Error loading settings:", err);
       try {
-        const stored = localStorage.getItem('blazebro_settings_cache');
+        const stored = safeGetLocalStorage('blazebro_settings_cache');
         if (stored) {
           setSettings(JSON.parse(stored));
         }
@@ -741,7 +760,7 @@ export default function App() {
       // Remove from custom products in localStorage first so it doesn't get auto-restored
       let customProducts: Product[] = [];
       try {
-        const stored = localStorage.getItem('blazebro_custom_products');
+        const stored = safeGetLocalStorage('blazebro_custom_products');
         if (stored) {
           customProducts = JSON.parse(stored).filter((p: any) => p.id !== id);
           safeSetLocalStorage('blazebro_custom_products', JSON.stringify(customProducts));
@@ -752,7 +771,7 @@ export default function App() {
 
       // Also clean up general products cache
       try {
-        const storedGeneral = localStorage.getItem('blazebro_products_cache');
+        const storedGeneral = safeGetLocalStorage('blazebro_products_cache');
         if (storedGeneral) {
           const general = JSON.parse(storedGeneral).filter((p: any) => p.id !== id);
           safeSetLocalStorage('blazebro_products_cache', JSON.stringify(general));
@@ -849,7 +868,7 @@ export default function App() {
     <div className="min-h-screen bg-white text-black font-mono selection:bg-black selection:text-white relative overflow-x-hidden pb-16 md:pb-20">
       
       {/* Main Brand Header */}
-      <header className="border-b border-black/10 sticky top-0 bg-black/90 backdrop-blur-md z-40">
+      <header className="border-b border-black sticky top-0 bg-black/90 backdrop-blur-md z-40">
         <div className="max-w-7xl mx-auto px-4 md:px-8 py-4 flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-4">
           
           {/* Logo / Title and Mobile Cart */}
@@ -870,7 +889,7 @@ export default function App() {
             <div className="flex sm:hidden items-center gap-2">
               <button 
                 onClick={() => setCartOpen(true)}
-                className="border border-black/10 hover:border-black p-2 flex items-center justify-center relative cursor-pointer text-black/80 hover:text-white"
+                className="border border-black hover:border-black p-2 flex items-center justify-center relative cursor-pointer text-black/80 hover:text-white"
                 style={{ clipPath: 'polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px))' }}
               >
                 <ShoppingBag size={14} />
@@ -917,7 +936,7 @@ export default function App() {
             <div className="hidden sm:flex items-center gap-3">
             <button 
               onClick={() => setCartOpen(true)}
-              className="border border-black/10 hover:border-black p-2.5 flex items-center justify-center relative cursor-pointer text-black/80 hover:text-white"
+              className="border border-black hover:border-black p-2.5 flex items-center justify-center relative cursor-pointer text-black/80 hover:text-white"
               style={{ clipPath: 'polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px))' }}
             >
               <ShoppingBag size={15} />
@@ -954,7 +973,7 @@ export default function App() {
                {/* Hero Block */}
 
                {/* Live Brutalist Scrolling Ticker Tape */}
-               <div className="border-t border-b border-black/10 bg-black py-2.5 overflow-hidden select-none">
+               <div className="border-t border-b border-black bg-black py-2.5 overflow-hidden select-none">
                  <div className="flex whitespace-nowrap gap-8 animate-pulse-subtle font-mono text-[9px] text-zinc-300 uppercase tracking-widest font-bold">
                    <span className="text-[#D4AF37]">■ SYSTEM ACCESS // PUBLIC ALLOCATION ENGAGED</span>
                    <span>•</span>
@@ -971,7 +990,7 @@ export default function App() {
                </div>
                
                {/* Categories & Sorting Row */}
-               <div id="catalog-grid" className="flex flex-col xl:flex-row justify-between items-start xl:items-end gap-6 border-b border-black/10 pb-4">
+               <div id="catalog-grid" className="flex flex-col xl:flex-row justify-between items-start xl:items-end gap-6 border-b border-black pb-4">
                   <div>
                     <div className="text-[9px] text-[#D4AF37] font-bold tracking-widest uppercase mb-1">// SECURED CATALOG MATRIX</div>
                     <h3 className="font-display font-extrabold text-2xl uppercase tracking-tighter leading-none text-black">
@@ -990,8 +1009,8 @@ export default function App() {
                             onClick={() => setSelectedCategory(cat)}
                             className={`text-[10px] px-3.5 py-2 border select-none cursor-pointer tracking-widest transition-all font-mono font-bold uppercase flex items-center gap-1.5 ${
                               selectedCategory === cat 
-                                ? 'border-black bg-black text-white shadow-sm' 
-                                : 'border-black/10 hover:border-black bg-white hover:bg-black text-black/70 hover:text-white'
+                                ? 'border-black bg-black text-white shadow-[4px_4px_0_0_rgba(0,0,0,1)]' 
+                                : 'border-black hover:border-black bg-white hover:bg-black text-black/70 hover:text-white'
                             }`}
                             style={{ clipPath: 'polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px))' }}
                           >
@@ -1028,7 +1047,7 @@ export default function App() {
                        <div 
                          key={product.id}
                          onClick={() => selectProduct(product)}
-                         className="group cursor-pointer flex flex-col justify-between border border-black/5 hover:border-[#D4AF37]/50 p-2.5 sm:p-4 bg-white transition-all duration-300 shadow-sm relative hover:shadow-md"
+                         className="group cursor-pointer flex flex-col justify-between border border-black hover:border-accent p-2.5 sm:p-4 bg-white transition-all duration-300 shadow-[4px_4px_0_0_rgba(0,0,0,1)] relative hover:shadow-[8px_8px_0_0_rgba(0,0,0,1)] hover:-translate-y-1 hover:-translate-x-1"
                          style={{ clipPath: 'polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px))' }}
                        >
                          <div className="space-y-2 sm:space-y-3">
@@ -1052,7 +1071,7 @@ export default function App() {
                            </div>
 
                            <div className="space-y-1">
-                             <h4 className="font-display font-extrabold text-xs sm:text-sm text-black group-hover:text-[#D4AF37] transition-colors uppercase leading-tight line-clamp-1">
+                             <h4 className="font-display font-extrabold text-xs sm:text-sm text-black group-hover:text-accent transition-colors uppercase leading-tight line-clamp-1">
                                {product.name}
                              </h4>
                              <p className="text-[9px] sm:text-[10px] text-zinc-500 uppercase leading-snug line-clamp-2">
@@ -1135,7 +1154,7 @@ export default function App() {
                 
                 {/* Left Column: Huge High-Contrast Product Media Viewport */}
                 <div className="lg:col-span-6 space-y-4">
-                  <div className="border border-black/10 bg-zinc-100/40 relative aspect-square overflow-hidden group">
+                  <div className="border border-black bg-zinc-100/40 relative aspect-square overflow-hidden group">
                     {(() => {
                       const mediaList = getProductMediaList(selectedProduct);
                       const currentMedia = mediaList[activeMediaIndex] || mediaList[0] || { type: 'image', url: selectedProduct.image };
@@ -1165,7 +1184,7 @@ export default function App() {
                     })()}
                     
                     {/* Brand watermark stamp */}
-                    <div className="absolute bottom-4 left-4 bg-black/80 px-3 py-1 text-[8px] border border-black/10 tracking-widest text-[#bbb] font-bold z-10 font-mono">
+                    <div className="absolute bottom-4 left-4 bg-black/80 px-3 py-1 text-[8px] border border-black tracking-widest text-[#bbb] font-bold z-10 font-mono">
                       BLAZEBRO // BASE HQ DISPATCH
                     </div>
                     {selectedProduct.stock <= 2 && (
@@ -1188,7 +1207,7 @@ export default function App() {
                               key={index}
                               onClick={() => setActiveMediaIndex(index)}
                               className={`aspect-square border relative overflow-hidden transition-all duration-200 cursor-pointer ${
-                                isActive ? 'border-black ring-1 ring-black bg-zinc-100' : 'border-black/10 hover:border-black/50 bg-zinc-50'
+                                isActive ? 'border-black ring-1 ring-black bg-zinc-100' : 'border-black hover:border-black/50 bg-zinc-50'
                               }`}
                             >
                               {media.type === 'video' ? (
@@ -1231,7 +1250,7 @@ export default function App() {
                       {selectedProduct.name}
                     </h1>
 
-                    <div className="text-2xl font-bold text-black tracking-tight border-b border-black/10 pb-4 font-mono">
+                    <div className="text-2xl font-bold text-black tracking-tight border-b border-black pb-4 font-mono">
                       {formatNaira(selectedProduct.price)}
                     </div>
                   </div>
@@ -1277,7 +1296,7 @@ export default function App() {
                   )}
 
                   {selectedProduct.specs && selectedProduct.specs.length > 0 && (
-                    <div className="border-t border-black/10 pt-4 space-y-2">
+                    <div className="border-t border-black pt-4 space-y-2">
                       <span className="text-[10px] text-zinc-400 uppercase font-bold tracking-widest block font-mono">// TECH SPECIFICATIONS</span>
                       <ul className="space-y-1 text-[10px] font-mono text-zinc-500 uppercase">
                         {selectedProduct.specs.map((spec, i) => (
@@ -1341,27 +1360,27 @@ export default function App() {
 
             {/* Quick Stats Grid */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="border border-black/10 p-4 bg-zinc-50">
+              <div className="border border-black p-4 bg-zinc-50">
                 <span className="text-[8px] text-zinc-400 block">// TOTAL PRODUCTS</span>
                 <span className="text-2xl font-bold font-mono">{products.length}</span>
               </div>
-              <div className="border border-black/10 p-4 bg-zinc-50">
+              <div className="border border-black p-4 bg-zinc-50">
                 <span className="text-[8px] text-zinc-400 block">// STORE DISCOUNT</span>
                 <span className="text-2xl font-bold font-mono text-[#D4AF37]">{settings.storeDiscount}%</span>
               </div>
-              <div className="border border-black/10 p-4 bg-zinc-50">
+              <div className="border border-black p-4 bg-zinc-50">
                 <span className="text-[8px] text-zinc-400 block">// STATION DISPATCH</span>
                 <span className="text-sm font-bold font-mono block truncate">{formatPhoneNumber(settings.whatsappNumber)}</span>
               </div>
-              <div className="border border-black/10 p-4 bg-zinc-50">
+              <div className="border border-black p-4 bg-zinc-50">
                 <span className="text-[8px] text-zinc-400 block">// LOCATION</span>
                 <span className="text-xs font-bold font-mono block truncate">{settings.latitude}° N, {settings.longitude}° E</span>
               </div>
             </div>
 
             {/* Config & Settings Panel */}
-            <div className="border border-black/10 p-6 bg-white space-y-4">
-              <h3 className="text-xs font-bold text-black border-b border-black/10 pb-2 flex items-center gap-2">
+            <div className="border border-black p-6 bg-white space-y-4">
+              <h3 className="text-xs font-bold text-black border-b border-black pb-2 flex items-center gap-2">
                 <Sliders size={14} /> SYSTEM CONFIGURATION MATRICES
               </h3>
               
@@ -1381,19 +1400,19 @@ export default function App() {
               >
                 <div className="space-y-1">
                   <label className="text-[8px] text-zinc-400 uppercase font-bold">WHATSAPP NUMBER</label>
-                  <input required name="whatsappNumber" type="text" defaultValue={settings.whatsappNumber} className="w-full bg-zinc-50 border border-black/10 px-3 py-2 text-xs outline-none focus:border-black/40" />
+                  <input required name="whatsappNumber" type="text" defaultValue={settings.whatsappNumber} className="w-full bg-zinc-50 border border-black px-3 py-2 text-xs outline-none focus:border-black/40" />
                 </div>
                 <div className="space-y-1">
                   <label className="text-[8px] text-zinc-400 uppercase font-bold">DISCOUNT %</label>
-                  <input required name="storeDiscount" type="number" min="0" max="100" defaultValue={settings.storeDiscount} className="w-full bg-zinc-50 border border-black/10 px-3 py-2 text-xs outline-none focus:border-black/40" />
+                  <input required name="storeDiscount" type="number" min="0" max="100" defaultValue={settings.storeDiscount} className="w-full bg-zinc-50 border border-black px-3 py-2 text-xs outline-none focus:border-black/40" />
                 </div>
                 <div className="space-y-1">
                   <label className="text-[8px] text-zinc-400 uppercase font-bold">LATITUDE</label>
-                  <input required name="latitude" type="text" defaultValue={settings.latitude} className="w-full bg-zinc-50 border border-black/10 px-3 py-2 text-xs outline-none focus:border-black/40" />
+                  <input required name="latitude" type="text" defaultValue={settings.latitude} className="w-full bg-zinc-50 border border-black px-3 py-2 text-xs outline-none focus:border-black/40" />
                 </div>
                 <div className="space-y-1">
                   <label className="text-[8px] text-zinc-400 uppercase font-bold">LONGITUDE</label>
-                  <input required name="longitude" type="text" defaultValue={settings.longitude} className="w-full bg-zinc-50 border border-black/10 px-3 py-2 text-xs outline-none focus:border-black/40" />
+                  <input required name="longitude" type="text" defaultValue={settings.longitude} className="w-full bg-zinc-50 border border-black px-3 py-2 text-xs outline-none focus:border-black/40" />
                 </div>
                 <div className="sm:col-span-4 pt-2">
                   <button type="submit" className="bg-black text-white px-6 py-2.5 text-[10px] uppercase font-bold tracking-widest hover:bg-accent hover:text-white transition-colors cursor-pointer" style={{ clipPath: 'polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px))' }}>
@@ -1404,8 +1423,8 @@ export default function App() {
             </div>
 
 {/* Product Registry Operations */}
-            <div className="border border-black/10 p-6 bg-white space-y-4 text-left">
-              <div className="flex justify-between items-center border-b border-black/10 pb-2">
+            <div className="border border-black p-6 bg-white space-y-4 text-left">
+              <div className="flex justify-between items-center border-b border-black pb-2">
                 <h3 className="text-xs font-bold text-black flex items-center gap-2">
                   <Database size={14} /> PRODUCT REGISTRY OPERATIONS
                 </h3>
@@ -1452,7 +1471,7 @@ export default function App() {
                         placeholder="e.g. CONSTRUCT CARGO PANTS"
                         value={editingProduct.name || ''} 
                         onChange={(e) => setEditingProduct({ ...editingProduct, name: e.target.value })}
-                        className="w-full bg-zinc-50 border border-black/10 px-3 py-2 text-xs outline-none focus:border-black/40 uppercase" 
+                        className="w-full bg-zinc-50 border border-black px-3 py-2 text-xs outline-none focus:border-black/40 uppercase" 
                       />
                     </div>
 
@@ -1467,7 +1486,7 @@ export default function App() {
                         placeholder="AUTO-GENERATED"
                         value={editingProduct.code || ''} 
                         onChange={(e) => setEditingProduct({ ...editingProduct, code: e.target.value.toUpperCase().replace(/\s/g, '-') })}
-                        className="w-full bg-zinc-50 border border-black/10 px-3 py-2 text-xs outline-none focus:border-black/40 font-mono uppercase" 
+                        className="w-full bg-zinc-50 border border-black px-3 py-2 text-xs outline-none focus:border-black/40 font-mono uppercase" 
                       />
                     </div>
 
@@ -1477,7 +1496,7 @@ export default function App() {
                       <select 
                         value={editingProduct.category || 'CLOTHE'} 
                         onChange={(e) => setEditingProduct({ ...editingProduct, category: e.target.value })}
-                        className="w-full bg-zinc-50 border border-black/10 px-3 py-2 text-xs outline-none focus:border-black/40 uppercase"
+                        className="w-full bg-zinc-50 border border-black px-3 py-2 text-xs outline-none focus:border-black/40 uppercase"
                       >
                         <option value="SHOES">SHOES</option>
                         <option value="SNEAKERS">SNEAKERS</option>
@@ -1500,7 +1519,7 @@ export default function App() {
                         placeholder="e.g. 45000"
                         value={editingProduct.price !== undefined ? editingProduct.price : ''} 
                         onChange={(e) => setEditingProduct({ ...editingProduct, price: Number(e.target.value) })}
-                        className="w-full bg-zinc-50 border border-black/10 px-3 py-2 text-xs outline-none focus:border-black/40 font-mono" 
+                        className="w-full bg-zinc-50 border border-black px-3 py-2 text-xs outline-none focus:border-black/40 font-mono" 
                       />
                     </div>
 
@@ -1514,7 +1533,7 @@ export default function App() {
                         placeholder="e.g. 15"
                         value={editingProduct.stock !== undefined ? editingProduct.stock : ''} 
                         onChange={(e) => setEditingProduct({ ...editingProduct, stock: Number(e.target.value) })}
-                        className="w-full bg-zinc-50 border border-black/10 px-3 py-2 text-xs outline-none focus:border-black/40 font-mono" 
+                        className="w-full bg-zinc-50 border border-black px-3 py-2 text-xs outline-none focus:border-black/40 font-mono" 
                       />
                     </div>
 
@@ -1532,7 +1551,7 @@ export default function App() {
                           {editingProduct.images?.map((img, idx) => {
                             const isCover = editingProduct.image === img;
                             return (
-                              <div key={`img-${idx}`} className="relative aspect-square bg-zinc-200 border border-black/10 group flex flex-col justify-between overflow-hidden">
+                              <div key={`img-${idx}`} className="relative aspect-square bg-zinc-200 border border-black group flex flex-col justify-between overflow-hidden">
                                 <img 
                                   src={getProductImage(img)} 
                                   alt={`Preview Image ${idx}`} 
@@ -1579,7 +1598,7 @@ export default function App() {
                           {/* Videos List */}
                           {editingProduct.videos?.map((vid, idx) => {
                             return (
-                              <div key={`vid-${idx}`} className="relative aspect-square bg-zinc-950 border border-black/10 flex flex-col justify-between overflow-hidden">
+                              <div key={`vid-${idx}`} className="relative aspect-square bg-zinc-950 border border-black flex flex-col justify-between overflow-hidden">
                                 <video 
                                   src={vid} 
                                   className="w-full h-full object-cover" 
@@ -1665,7 +1684,7 @@ export default function App() {
                       </div>
 
                       {/* URL Media Injection Port */}
-                      <div className="space-y-1 bg-zinc-50 border border-black/10 p-3">
+                      <div className="space-y-1 bg-zinc-50 border border-black p-3">
                         <span className="text-[8px] text-zinc-400 uppercase font-bold block">// MANUALLY INJECT MEDIA FROM URL (OPTIONAL)</span>
                         <div className="flex gap-2">
                           <input 
@@ -1691,7 +1710,7 @@ export default function App() {
                                 setMediaUrlInput('');
                               }
                             }}
-                            className="flex-1 bg-white border border-black/10 px-3 py-1.5 text-xs outline-none focus:border-black/40 font-mono"
+                            className="flex-1 bg-white border border-black px-3 py-1.5 text-xs outline-none focus:border-black/40 font-mono"
                           />
                           <button
                             type="button"
@@ -1754,7 +1773,7 @@ export default function App() {
                       placeholder="e.g. HIGH-DENSITY COTTON BRUTALIST CONSTRUCT WITH OVERSIZED DRAWCORDS AND REINFORCED STITCHING."
                       value={editingProduct.description || ''} 
                       onChange={(e) => setEditingProduct({ ...editingProduct, description: e.target.value })}
-                      className="w-full bg-zinc-50 border border-black/10 px-3 py-2 text-xs outline-none focus:border-black/40 uppercase resize-none font-sans" 
+                      className="w-full bg-zinc-50 border border-black px-3 py-2 text-xs outline-none focus:border-black/40 uppercase resize-none font-sans" 
                     />
                   </div>
 
@@ -1777,7 +1796,7 @@ export default function App() {
                             }
                           }
                         }}
-                        className="flex-1 bg-zinc-50 border border-black/10 px-3 py-2 text-xs outline-none focus:border-black/40 uppercase" 
+                        className="flex-1 bg-zinc-50 border border-black px-3 py-2 text-xs outline-none focus:border-black/40 uppercase" 
                       />
                       <button 
                         type="button"
@@ -1788,7 +1807,7 @@ export default function App() {
                             setNewSpecInput('');
                           }
                         }}
-                        className="bg-zinc-100 hover:bg-zinc-200 text-black border border-black/10 px-4 py-2 text-xs font-bold uppercase tracking-widest cursor-pointer"
+                        className="bg-zinc-100 hover:bg-zinc-200 text-black border border-black px-4 py-2 text-xs font-bold uppercase tracking-widest cursor-pointer"
                       >
                         ADD SPEC
                       </button>
@@ -1798,7 +1817,7 @@ export default function App() {
                         {editingProduct.specs.map((spec, idx) => (
                           <span 
                             key={idx} 
-                            className="inline-flex items-center gap-1.5 bg-zinc-50 border border-black/10 px-2 py-1 text-[10px] font-mono font-bold text-zinc-600 uppercase"
+                            className="inline-flex items-center gap-1.5 bg-zinc-50 border border-black px-2 py-1 text-[10px] font-mono font-bold text-zinc-600 uppercase"
                           >
                             <span>{spec}</span>
                             <button 
@@ -1831,15 +1850,15 @@ export default function App() {
             </div>
 
             {/* Product Directory Management List */}
-            <div className="border border-black/10 p-6 bg-white space-y-4">
-              <h3 className="text-xs font-bold text-black border-b border-black/10 pb-2 flex items-center gap-2">
+            <div className="border border-black p-6 bg-white space-y-4">
+              <h3 className="text-xs font-bold text-black border-b border-black pb-2 flex items-center gap-2">
                 <ShoppingBag size={14} /> ACTIVE PRODUCT MANIFEST
               </h3>
               
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
-                    <tr className="border-b border-black/10 text-zinc-400 font-bold uppercase text-[9px]">
+                    <tr className="border-b border-black text-zinc-400 font-bold uppercase text-[9px]">
                       <th className="py-2">NAME</th>
                       <th className="py-2">CATEGORY</th>
                       <th className="py-2">PRICE</th>
@@ -1849,7 +1868,7 @@ export default function App() {
                   </thead>
                   <tbody>
                     {products.map(p => (
-                      <tr key={p.id} className="border-b border-black/5 hover:bg-zinc-50 transition-colors">
+                      <tr key={p.id} className="border-b border-black hover:bg-zinc-50 transition-colors">
                         <td className="py-3 uppercase font-medium">{p.name}</td>
                         <td className="py-3 uppercase text-[10px] text-zinc-500">{p.category}</td>
                         <td className="py-3 font-bold">{formatNaira(p.price)}</td>
@@ -1884,7 +1903,7 @@ export default function App() {
       )}
 
       {/* FOOTER */}
-      <footer className="border-t border-black/10 bg-white py-12 px-4 md:px-8 mt-12 pb-24 md:pb-12 relative overflow-hidden">
+      <footer className="border-t border-black bg-white py-12 px-4 md:px-8 mt-12 pb-24 md:pb-12 relative overflow-hidden">
         <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-12 gap-8 font-mono">
           
           {/* Brand Panel */}
@@ -1904,7 +1923,7 @@ export default function App() {
           {/* Column 1 & 2: Physical Outpost Address & Dispatch pipeline */}
           <div className="md:col-span-7 space-y-4">
             <span className="text-[9px] text-zinc-400 uppercase font-bold tracking-widest block">// PHYSICAL OUTPOST & DISPATCH PIPELINE</span>
-            <div className="border border-black/10 p-5 bg-zinc-50/50 relative" style={{ clipPath: 'polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px))' }}>
+            <div className="border border-black p-5 bg-zinc-50/50 relative" style={{ clipPath: 'polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px))' }}>
               <span className="absolute top-3 right-4 text-[8px] text-[#D4AF37] border border-[#D4AF37]/20 px-1.5 py-0.5 font-bold tracking-widest bg-[#D4AF37]/5">ACTIVE DEPOT</span>
               
               <div className="space-y-3">
@@ -1915,7 +1934,7 @@ export default function App() {
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-black/5 text-[10px]">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-black text-[10px]">
                   <div>
                     <span className="text-[8px] text-zinc-400 uppercase font-bold block mb-0.5">DEPOT HQ COORDINATES:</span>
                     <span className="font-mono text-zinc-700">{settings.latitude}° N, {settings.longitude}° E</span>
@@ -1950,9 +1969,9 @@ export default function App() {
               transition={{ type: 'tween', duration: 0.3 }}
               className="w-full max-w-sm bg-white h-full flex flex-col border-l border-black/10"
             >
-              <div className="flex justify-between items-center p-4 border-b border-black/10 bg-zinc-100/40">
+              <div className="flex justify-between items-center p-4 border-b border-black bg-zinc-100/40">
                 <h3 className="font-display font-extrabold text-xl tracking-tighter uppercase">SECURED BAG</h3>
-                <button onClick={() => setCartOpen(false)} className="p-2 text-black/50 hover:text-black transition-colors cursor-pointer border border-black/10 hover:border-black">
+                <button onClick={() => setCartOpen(false)} className="p-2 text-black/50 hover:text-black transition-colors cursor-pointer border border-black hover:border-black">
                   <X size={16} />
                 </button>
               </div>
@@ -1962,7 +1981,7 @@ export default function App() {
                   <p className="text-xs text-black/50 font-mono uppercase text-center mt-10">YOUR BAG IS EMPTY</p>
                 ) : (
                   cart.map((item, idx) => (
-                    <div key={idx} className="flex gap-4 border border-black/10 p-3 bg-zinc-100/40">
+                    <div key={idx} className="flex gap-4 border border-black p-3 bg-zinc-100/40">
                       <img src={getProductImage(item.product.image)} className="w-16 h-16 object-cover border border-black/5" alt={item.product.name} />
                       <div className="flex-1 flex flex-col justify-between font-mono">
                         <div>
@@ -1973,7 +1992,7 @@ export default function App() {
                           <div className="text-xs font-bold text-accent">
                             {formatNaira((settings.storeDiscount > 0 ? item.product.price * (1 - settings.storeDiscount / 100) : item.product.price) * item.quantity)}
                           </div>
-                          <div className="flex items-center gap-3 border border-black/10 px-2 py-1 bg-white">
+                          <div className="flex items-center gap-3 border border-black px-2 py-1 bg-white">
                             <button onClick={() => updateCartQty(item.product.id, item.size, -1)} className="text-black/50 hover:text-black font-bold cursor-pointer">-</button>
                             <span className="text-[10px] font-bold">{item.quantity}</span>
                             <button onClick={() => updateCartQty(item.product.id, item.size, 1)} className="text-black/50 hover:text-black font-bold cursor-pointer">+</button>
@@ -1986,13 +2005,13 @@ export default function App() {
               </div>
 
               {cart.length > 0 && (
-                <div className="p-4 border-t border-black/10 bg-zinc-100/40 font-mono">
-                  <div className="flex justify-between items-center mb-4 font-bold border-b border-black/5 pb-2">
+                <div className="p-4 border-t border-black bg-zinc-100/40 font-mono">
+                  <div className="flex justify-between items-center mb-4 font-bold border-b border-black pb-2">
                     <span className="text-xs uppercase text-black/60">TOTAL</span>
                     <span className="text-lg text-accent">{formatNaira(getCartTotal())}</span>
                   </div>
                   <form onSubmit={handleCheckout} className="space-y-3">
-                    <input required type="text" name="customerName" placeholder="ENTER YOUR NAME" className="w-full bg-white border border-black/10 px-4 py-3 text-xs uppercase outline-none focus:border-black/50" />
+                    <input required type="text" name="customerName" placeholder="ENTER YOUR NAME" className="w-full bg-white border border-black px-4 py-3 text-xs uppercase outline-none focus:border-black/50" />
                     <button type="submit" className="w-full bg-black text-white hover:bg-accent py-4 font-bold tracking-widest text-xs flex justify-center uppercase transition-colors cursor-pointer" style={{ clipPath: 'polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px))' }}>
                       PROCEED TO WHATSAPP
                     </button>
@@ -2015,7 +2034,7 @@ export default function App() {
               className="w-full max-w-sm bg-white border border-black p-6 font-mono text-black relative"
               style={{ clipPath: 'polygon(0 0, calc(100% - 15px) 0, 100% 15px, 100% 100%, 15px 100%, 0 calc(100% - 15px))' }}
             >
-              <div className="flex justify-between items-center pb-4 border-b border-black/10 mb-4">
+              <div className="flex justify-between items-center pb-4 border-b border-black mb-4">
                 <span className="text-[10px] bg-black text-white px-2 py-0.5 tracking-widest font-bold">// SECURE ACCESS</span>
                 <button 
                   onClick={() => {
@@ -2041,7 +2060,7 @@ export default function App() {
                     value={passcodeInput}
                     onChange={(e) => setPasscodeInput(e.target.value)}
                     placeholder="ENTER PROTOCOL KEY" 
-                    className="w-full bg-zinc-100 border border-black/10 px-4 py-3 text-xs tracking-widest font-mono text-center outline-none focus:border-black/40" 
+                    className="w-full bg-zinc-100 border border-black px-4 py-3 text-xs tracking-widest font-mono text-center outline-none focus:border-black/40" 
                   />
                 </div>
 
