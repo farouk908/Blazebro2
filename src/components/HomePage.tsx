@@ -46,7 +46,7 @@ export default function HomePage({ onNavigateShop, products, onSelectProduct, ge
 
           <button 
             onClick={onNavigateShop}
-            className="bg-black text-white hover:bg-accent hover:text-black transition-colors px-10 py-5 font-mono font-bold tracking-widest text-sm flex items-center gap-3 cursor-pointer mx-auto shadow-xl"
+            className="bg-black text-white hover:bg-[#FF4500] hover:text-white transition-colors px-10 py-5 font-mono font-bold tracking-widest text-sm flex items-center gap-3 cursor-pointer mx-auto shadow-xl"
             style={{ clipPath: 'polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px))' }}
           >
             <ShoppingBag size={18} />
@@ -61,7 +61,7 @@ export default function HomePage({ onNavigateShop, products, onSelectProduct, ge
               <button 
                 key={product.id}
                 onClick={() => onSelectProduct(product)}
-                className={`group p-4 border border-black/10 hover:border-black transition-all bg-white hover:shadow-lg text-left ${index > 0 ? 'hidden md:block' : ''}`}
+                className={`group p-4 border border-black hover:border-[#FF4500] transition-all bg-white shadow-[4px_4px_0_0_rgba(0,0,0,1)] hover:shadow-[8px_8px_0_0_rgba(0,0,0,1)] hover:-translate-y-1 hover:-translate-x-1 text-left ${index > 0 ? 'hidden md:block' : ''}`}
               >
                 <div className="aspect-square bg-zinc-100 mb-4 overflow-hidden">
                   <img src={getProductImage(product.image)} alt={product.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />

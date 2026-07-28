@@ -1,24 +1,27 @@
 import express from "express";
 import path from "path";
 import fs from "fs";
-import { createServer as createViteServer } from "vite";
 import { GoogleGenAI } from "@google/genai";
 import { v2 as cloudinary } from "cloudinary";
 import "dotenv/config";
 import crypto from "crypto";
 
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
 app.use(express.json({ limit: '100mb' }));
 app.use(express.urlencoded({ limit: '100mb', extended: true }));
 
 // Configure Cloudinary
 if (process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET) {
+  const cName = process.env.CLOUDINARY_CLOUD_NAME.replace(/['",]/g, '').trim();
+  const cKey = process.env.CLOUDINARY_API_KEY.replace(/['",]/g, '').trim();
+  const cSecret = process.env.CLOUDINARY_API_SECRET.replace(/['",]/g, '').trim();
+  console.log("Initializing Cloudinary with Cloud Name length:", cName.length, "API Key length:", cKey.length, "API Secret length:", cSecret.length);
   cloudinary.config({
-    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-    api_key: process.env.CLOUDINARY_API_KEY,
-    api_secret: process.env.CLOUDINARY_API_SECRET
+    cloud_name: cName,
+    api_key: cKey,
+    api_secret: cSecret
   });
 }
 
@@ -221,13 +224,6 @@ app.post("/api/upload", async (req, res) => {
       return res.status(400).json({ error: "No image provided" });
     }
 
-    // Configure cloudinary instance for this specific request
-    cloudinary.config({
-      cloud_name: process.env.CLOUDINARY_CLOUD_NAME.replace(/,/g, '').replace(/"/g, '').trim(),
-      api_key: process.env.CLOUDINARY_API_KEY.replace(/,/g, '').replace(/"/g, '').trim(),
-      api_secret: process.env.CLOUDINARY_API_SECRET.replace(/,/g, '').replace(/"/g, '').trim()
-    });
-
     // Upload to cloudinary directly from backend
     const result = await cloudinary.uploader.upload(image, {
       folder: "blazebro_uploads",
@@ -318,6 +314,7 @@ app.post("/api/ai/describe", async (req, res) => {
 // Vite & Static file handler
 async function start() {
   if (process.env.NODE_ENV !== "production") {
+    const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: "spa",

@@ -878,7 +878,7 @@ export default function App() {
               className="cursor-pointer group select-none text-left"
             >
               <h1 className="font-display font-extrabold text-xl md:text-2xl tracking-tighter text-[#ffffff] leading-none flex items-center gap-1 uppercase">
-                BLAZEBRO <span className="text-[10px] font-mono font-medium text-black/40 tracking-wider align-super">®</span>
+                BLAZEBRO <span className="text-[10px] font-mono font-medium text-[#FF4500] tracking-wider align-super">®</span>
               </h1>
               <p className="text-[8px] text-[#666666] tracking-widest mt-0.5 group-hover:text-[#ffffff] transition-colors uppercase">
                 // Heavyweight Steeze • No Story
@@ -894,7 +894,7 @@ export default function App() {
               >
                 <ShoppingBag size={14} />
                 {cart.length > 0 && (
-                  <span className="absolute -top-1 -right-1 bg-accent text-black font-bold text-[8px] w-4 h-4 flex items-center justify-center rounded-full">
+                  <span className="absolute -top-1 -right-1 bg-[#FF4500] text-black font-bold text-[8px] w-4 h-4 flex items-center justify-center rounded-full">
                     {cart.reduce((a, b) => a + b.quantity, 0)}
                   </span>
                 )}
@@ -941,7 +941,7 @@ export default function App() {
             >
               <ShoppingBag size={15} />
               {cart.length > 0 && (
-                <span className="absolute -top-1 -right-1 bg-accent text-black font-bold text-[8px] w-4 h-4 flex items-center justify-center rounded-full">
+                <span className="absolute -top-1 -right-1 bg-[#FF4500] text-black font-bold text-[8px] w-4 h-4 flex items-center justify-center rounded-full">
                   {cart.reduce((a, b) => a + b.quantity, 0)}
                 </span>
               )}
@@ -975,15 +975,15 @@ export default function App() {
                {/* Live Brutalist Scrolling Ticker Tape */}
                <div className="border-t border-b border-black bg-black py-2.5 overflow-hidden select-none">
                  <div className="flex whitespace-nowrap gap-8 animate-pulse-subtle font-mono text-[9px] text-zinc-300 uppercase tracking-widest font-bold">
-                   <span className="text-[#D4AF37]">■ SYSTEM ACCESS // PUBLIC ALLOCATION ENGAGED</span>
+                   <span className="text-[#FF4500]">■ SYSTEM ACCESS // PUBLIC ALLOCATION ENGAGED</span>
                    <span>•</span>
                    <span>DELIVERIES DISPATCHED NATIONWIDE VIA SECURE LOGISTICS MATRIX</span>
                    <span>•</span>
-                   <span className="text-[#D4AF37]">■ COGNITIVE WHATSAPP CART CONNECTED</span>
+                   <span className="text-[#FF4500]">■ COGNITIVE WHATSAPP CART CONNECTED</span>
                    <span>•</span>
                    <span>REFRESH CYCLE DIRECT FROM MANDILAS HUB</span>
                    <span>•</span>
-                   <span className="text-[#D4AF37]">■ ALL APPAREL CRAFTED UNDER INTENSE R&D</span>
+                   <span className="text-[#FF4500]">■ ALL APPAREL CRAFTED UNDER INTENSE R&D</span>
                    <span>•</span>
                    <span>STATION STATUS: SECURED</span>
                  </div>
@@ -992,7 +992,7 @@ export default function App() {
                {/* Categories & Sorting Row */}
                <div id="catalog-grid" className="flex flex-col xl:flex-row justify-between items-start xl:items-end gap-6 border-b border-black pb-4">
                   <div>
-                    <div className="text-[9px] text-[#D4AF37] font-bold tracking-widest uppercase mb-1">// SECURED CATALOG MATRIX</div>
+                    <div className="text-[9px] text-[#FF4500] font-bold tracking-widest uppercase mb-1">// SECURED CATALOG MATRIX</div>
                     <h3 className="font-display font-extrabold text-2xl uppercase tracking-tighter leading-none text-black">
                       AVAILABLE EQUIPMENT
                     </h3>
@@ -1014,7 +1014,7 @@ export default function App() {
                             }`}
                             style={{ clipPath: 'polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px))' }}
                           >
-                            {cat} <span className={`text-[8px] px-1 font-mono ${selectedCategory === cat ? 'text-[#D4AF37]' : 'text-black/40'}`}>({count})</span>
+                            {cat} <span className={`text-[8px] px-1 font-mono ${selectedCategory === cat ? 'text-[#FF4500]' : 'text-black/40'}`}>({count})</span>
                           </button>
                         );
                       })}
@@ -1071,7 +1071,7 @@ export default function App() {
                            </div>
 
                            <div className="space-y-1">
-                             <h4 className="font-display font-extrabold text-xs sm:text-sm text-black group-hover:text-accent transition-colors uppercase leading-tight line-clamp-1">
+                             <h4 className="font-display font-extrabold text-xs sm:text-sm text-black group-hover:text-[#FF4500] transition-colors uppercase leading-tight line-clamp-1">
                                {product.name}
                              </h4>
                              <p className="text-[9px] sm:text-[10px] text-zinc-500 uppercase leading-snug line-clamp-2">
@@ -1085,7 +1085,7 @@ export default function App() {
                            <div className="space-y-1">
                              {product.specs && product.specs.slice(0, 2).map((spec, i) => (
                                <div key={i} className="text-[7px] sm:text-[8px] text-zinc-400 font-mono tracking-wide flex items-center gap-1 uppercase truncate">
-                                 <span className="text-[#D4AF37]">■</span> {spec}
+                                 <span className="text-[#FF4500]">■</span> {spec}
                                </div>
                              ))}
                            </div>
@@ -1094,13 +1094,13 @@ export default function App() {
                              <div className="flex flex-wrap items-center gap-1 sm:gap-2">
                                {settings.storeDiscount > 0 ? (
                                  <>
-                                   <span className="font-mono text-[10px] sm:text-xs md:text-sm font-bold text-[#D4AF37] tracking-wide">
+                                   <span className="font-mono text-[10px] sm:text-xs md:text-sm font-bold text-[#FF4500] tracking-wide">
                                      {formatNaira(product.price * (1 - settings.storeDiscount / 100))}
                                    </span>
                                    <span className="font-mono text-[8px] sm:text-[9px] text-zinc-400 line-through">
                                      {formatNaira(product.price)}
                                    </span>
-                                   <span className="bg-[#D4AF37]/10 text-[#D4AF37] text-[7px] sm:text-[8px] px-1 font-bold border border-[#D4AF37]/20">-{settings.storeDiscount}%</span>
+                                   <span className="bg-[#FF4500]/10 text-[#FF4500] text-[7px] sm:text-[8px] px-1 font-bold border border-[#FF4500]/20">-{settings.storeDiscount}%</span>
                                  </>
                                ) : (
                                  <span className="font-mono text-[10px] sm:text-xs md:text-sm font-bold text-black tracking-wide">
@@ -1110,7 +1110,7 @@ export default function App() {
                              </div>
                              
                              <button 
-                               className="bg-black/5 group-hover:bg-[#D4AF37] group-hover:text-black text-black/50 p-1 sm:p-1.5 transition-colors duration-300 cursor-pointer"
+                               className="bg-black/5 group-hover:bg-[#FF4500] group-hover:text-black text-black/50 p-1 sm:p-1.5 transition-colors duration-300 cursor-pointer"
                                style={{ clipPath: 'polygon(0 0, calc(100% - 4px) 0, 100% 4px, 100% 100%, 4px 100%, 0 calc(100% - 4px))' }}
                              >
                                <Plus size={10} className="sm:w-3 sm:h-3" strokeWidth={2.5} />
@@ -1137,7 +1137,7 @@ export default function App() {
                   <span>/</span>
                   <span className="hover:text-white cursor-pointer" onClick={() => { setSelectedCategory(selectedProduct.category); goBackToCatalog(); }}>{selectedProduct.category}</span>
                   <span>/</span>
-                  <span className="text-accent font-bold uppercase">{selectedProduct.name}</span>
+                  <span className="text-[#FF4500] font-bold uppercase">{selectedProduct.name}</span>
                 </div>
                 
                 <button
@@ -1241,7 +1241,7 @@ export default function App() {
                   {/* Title & Core Meta */}
                   <div className="space-y-3">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-[10px] text-accent font-bold bg-accent/10 px-2.5 py-0.5 border border-accent/20 tracking-widest uppercase">
+                      <span className="text-[10px] text-[#FF4500] font-bold bg-[#FF4500]/10 px-2.5 py-0.5 border border-accent/20 tracking-widest uppercase">
                         {selectedProduct.category}
                       </span>
                     </div>
@@ -1259,7 +1259,7 @@ export default function App() {
                   <div className="space-y-3 pt-2">
                     <div className="flex justify-between items-center">
                       <span className="text-[10px] text-zinc-400 uppercase font-bold tracking-widest font-mono">// SELECT SIZE MATRIX</span>
-                      <span className="text-[10px] text-accent font-mono uppercase font-bold">[ SELECTED: {selectedSize || 'NONE'} ]</span>
+                      <span className="text-[10px] text-[#FF4500] font-mono uppercase font-bold">[ SELECTED: {selectedSize || 'NONE'} ]</span>
                     </div>
                     {selectedProduct.sizes && selectedProduct.sizes.length > 0 ? (
                       <div className="flex flex-wrap gap-2">
@@ -1301,7 +1301,7 @@ export default function App() {
                       <ul className="space-y-1 text-[10px] font-mono text-zinc-500 uppercase">
                         {selectedProduct.specs.map((spec, i) => (
                           <li key={i} className="flex items-start gap-2">
-                            <span className="text-accent">•</span>
+                            <span className="text-[#FF4500]">•</span>
                             <span>{spec}</span>
                           </li>
                         ))}
@@ -1312,7 +1312,7 @@ export default function App() {
                   <div className="pt-6 border-t border-black/10">
                     <button 
                       onClick={(e) => { e.stopPropagation(); addToCart(selectedProduct, selectedSize || 'OS'); }}
-                      className="w-full bg-black text-white hover:bg-accent hover:text-white transition-colors py-4 font-mono font-bold tracking-widest text-sm flex items-center justify-center gap-3 cursor-pointer"
+                      className="w-full bg-black text-white hover:bg-[#FF4500] hover:text-white transition-colors py-4 font-mono font-bold tracking-widest text-sm flex items-center justify-center gap-3 cursor-pointer"
                       style={{ clipPath: 'polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px))' }}
                     >
                       <ShoppingBag size={18} />
@@ -1366,7 +1366,7 @@ export default function App() {
               </div>
               <div className="border border-black p-4 bg-zinc-50">
                 <span className="text-[8px] text-zinc-400 block">// STORE DISCOUNT</span>
-                <span className="text-2xl font-bold font-mono text-[#D4AF37]">{settings.storeDiscount}%</span>
+                <span className="text-2xl font-bold font-mono text-[#FF4500]">{settings.storeDiscount}%</span>
               </div>
               <div className="border border-black p-4 bg-zinc-50">
                 <span className="text-[8px] text-zinc-400 block">// STATION DISPATCH</span>
@@ -1415,7 +1415,7 @@ export default function App() {
                   <input required name="longitude" type="text" defaultValue={settings.longitude} className="w-full bg-zinc-50 border border-black px-3 py-2 text-xs outline-none focus:border-black/40" />
                 </div>
                 <div className="sm:col-span-4 pt-2">
-                  <button type="submit" className="bg-black text-white px-6 py-2.5 text-[10px] uppercase font-bold tracking-widest hover:bg-accent hover:text-white transition-colors cursor-pointer" style={{ clipPath: 'polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px))' }}>
+                  <button type="submit" className="bg-black text-white px-6 py-2.5 text-[10px] uppercase font-bold tracking-widest hover:bg-[#FF4500] hover:text-white transition-colors cursor-pointer" style={{ clipPath: 'polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px))' }}>
                     SAVE SYSTEM PROPERTIES
                   </button>
                 </div>
@@ -1452,7 +1452,7 @@ export default function App() {
                 <div className="py-4 text-center">
                   <button
                     onClick={startNewProduct}
-                    className="bg-black text-white hover:bg-accent transition-colors px-8 py-3.5 text-[10px] uppercase font-bold tracking-widest cursor-pointer flex items-center gap-2 mx-auto"
+                    className="bg-black text-white hover:bg-[#FF4500] transition-colors px-8 py-3.5 text-[10px] uppercase font-bold tracking-widest cursor-pointer flex items-center gap-2 mx-auto"
                     style={{ clipPath: 'polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px))' }}
                   >
                     <Plus size={12} />
@@ -1479,7 +1479,7 @@ export default function App() {
                     <div className="space-y-1">
                       <div className="flex justify-between items-center">
                         <label className="text-[8px] text-zinc-400 uppercase font-bold block">PRODUCT CODE</label>
-                        <span className="text-[7px] text-[#D4AF37] font-mono">[OPTIONAL]</span>
+                        <span className="text-[7px] text-[#FF4500] font-mono">[OPTIONAL]</span>
                       </div>
                       <input 
                         type="text" 
@@ -1562,7 +1562,7 @@ export default function App() {
                                   <div className="flex justify-between items-center px-1">
                                     <span className="text-[7px] text-zinc-400 uppercase font-mono">IMAGE #{idx+1}</span>
                                     {isCover && (
-                                      <span className="text-[7px] text-[#D4AF37] font-bold font-mono">[COVER]</span>
+                                      <span className="text-[7px] text-[#FF4500] font-bold font-mono">[COVER]</span>
                                     )}
                                   </div>
                                   <div className="flex gap-1 justify-stretch">
@@ -1839,7 +1839,7 @@ export default function App() {
                   <div className="pt-2">
                     <button 
                       type="submit" 
-                      className="bg-black text-white hover:bg-accent transition-colors px-8 py-3 text-[10px] uppercase font-bold tracking-widest cursor-pointer"
+                      className="bg-black text-white hover:bg-[#FF4500] transition-colors px-8 py-3 text-[10px] uppercase font-bold tracking-widest cursor-pointer"
                       style={{ clipPath: 'polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px))' }}
                     >
                       {editingProduct.id ? 'COMMIT PRODUCT RECORD CHANGES' : 'CREATE NEW PRODUCT RECORD'}
@@ -1876,7 +1876,7 @@ export default function App() {
                         <td className="py-3 text-right space-x-3">
                           <button 
                             onClick={() => startEditProduct(p)} 
-                            className="text-accent hover:underline text-[10px] uppercase font-bold cursor-pointer"
+                            className="text-[#FF4500] hover:underline text-[10px] uppercase font-bold cursor-pointer"
                           >
                             EDIT
                           </button>
@@ -1924,7 +1924,7 @@ export default function App() {
           <div className="md:col-span-7 space-y-4">
             <span className="text-[9px] text-zinc-400 uppercase font-bold tracking-widest block">// PHYSICAL OUTPOST & DISPATCH PIPELINE</span>
             <div className="border border-black p-5 bg-zinc-50/50 relative" style={{ clipPath: 'polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px))' }}>
-              <span className="absolute top-3 right-4 text-[8px] text-[#D4AF37] border border-[#D4AF37]/20 px-1.5 py-0.5 font-bold tracking-widest bg-[#D4AF37]/5">ACTIVE DEPOT</span>
+              <span className="absolute top-3 right-4 text-[8px] text-[#FF4500] border border-[#FF4500]/20 px-1.5 py-0.5 font-bold tracking-widest bg-[#FF4500]/5">ACTIVE DEPOT</span>
               
               <div className="space-y-3">
                 <div>
@@ -1945,7 +1945,7 @@ export default function App() {
                       href={getWhatsAppLink(settings.whatsappNumber)} 
                       target="_blank" 
                       rel="noopener noreferrer" 
-                      className="text-[#D4AF37] hover:underline font-bold font-mono inline-flex items-center gap-1"
+                      className="text-[#FF4500] hover:underline font-bold font-mono inline-flex items-center gap-1"
                     >
                       {formatPhoneNumber(settings.whatsappNumber)} [WA]
                     </a>
@@ -1989,7 +1989,7 @@ export default function App() {
                           <h4 className="font-bold text-sm leading-tight uppercase truncate max-w-[150px]">{item.product.name}</h4>
                         </div>
                         <div className="flex justify-between items-end">
-                          <div className="text-xs font-bold text-accent">
+                          <div className="text-xs font-bold text-[#FF4500]">
                             {formatNaira((settings.storeDiscount > 0 ? item.product.price * (1 - settings.storeDiscount / 100) : item.product.price) * item.quantity)}
                           </div>
                           <div className="flex items-center gap-3 border border-black px-2 py-1 bg-white">
@@ -2008,11 +2008,11 @@ export default function App() {
                 <div className="p-4 border-t border-black bg-zinc-100/40 font-mono">
                   <div className="flex justify-between items-center mb-4 font-bold border-b border-black pb-2">
                     <span className="text-xs uppercase text-black/60">TOTAL</span>
-                    <span className="text-lg text-accent">{formatNaira(getCartTotal())}</span>
+                    <span className="text-lg text-[#FF4500]">{formatNaira(getCartTotal())}</span>
                   </div>
                   <form onSubmit={handleCheckout} className="space-y-3">
                     <input required type="text" name="customerName" placeholder="ENTER YOUR NAME" className="w-full bg-white border border-black px-4 py-3 text-xs uppercase outline-none focus:border-black/50" />
-                    <button type="submit" className="w-full bg-black text-white hover:bg-accent py-4 font-bold tracking-widest text-xs flex justify-center uppercase transition-colors cursor-pointer" style={{ clipPath: 'polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px))' }}>
+                    <button type="submit" className="w-full bg-black text-white hover:bg-[#FF4500] py-4 font-bold tracking-widest text-xs flex justify-center uppercase transition-colors cursor-pointer" style={{ clipPath: 'polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px))' }}>
                       PROCEED TO WHATSAPP
                     </button>
                   </form>
@@ -2070,7 +2070,7 @@ export default function App() {
                   </div>
                 )}
 
-                <button type="submit" className="w-full bg-black text-white hover:bg-accent py-3 font-bold tracking-widest text-xs flex justify-center uppercase transition-colors cursor-pointer" style={{ clipPath: 'polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px))' }}>
+                <button type="submit" className="w-full bg-black text-white hover:bg-[#FF4500] py-3 font-bold tracking-widest text-xs flex justify-center uppercase transition-colors cursor-pointer" style={{ clipPath: 'polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px))' }}>
                   DECRYPT & AUTHENTICATE
                 </button>
               </form>
@@ -2082,7 +2082,7 @@ export default function App() {
       {/* FIXED BOTTOM NAV DOCK */}
       <div className="fixed bottom-0 left-0 right-0 z-45 bg-black/95 backdrop-blur-md border-t border-black/15 px-4 py-3 flex items-center justify-between font-mono select-none">
         <div className="hidden md:flex items-center gap-2">
-          <span className="w-1.5 h-1.5 bg-accent rounded-full animate-pulse" />
+          <span className="w-1.5 h-1.5 bg-[#FF4500] rounded-full animate-pulse" />
           <span className="text-[8px] text-[#888] tracking-widest uppercase font-bold">BLAZEBRO® OUTPOST SYS [ONLINE]</span>
         </div>
         
@@ -2091,7 +2091,7 @@ export default function App() {
           {/* Home Tab */}
           <button 
             onClick={() => { setActiveView('home'); window.location.hash = ''; window.scrollTo(0, 0); }}
-            className={`transition-colors flex flex-col items-center gap-1 cursor-pointer ${activeView === 'home' ? 'text-accent' : 'hover:text-white'}`}
+            className={`transition-colors flex flex-col items-center gap-1 cursor-pointer ${activeView === 'home' ? 'text-[#FF4500]' : 'hover:text-white'}`}
           >
             <Home size={18} strokeWidth={2} />
             <span className="text-[8px] uppercase font-bold tracking-widest">HOME</span>
@@ -2100,7 +2100,7 @@ export default function App() {
           {/* Shop/Home Tab */}
           <button 
             onClick={() => { setActiveView('shop'); setSelectedProduct(null); setSelectedCategory('ALL'); setSearchQuery(''); window.location.hash = ''; window.scrollTo(0, 0); }}
-            className={`transition-colors flex flex-col items-center gap-1 cursor-pointer ${activeView === 'shop' && selectedCategory === 'ALL' ? 'text-accent' : 'hover:text-white'}`}
+            className={`transition-colors flex flex-col items-center gap-1 cursor-pointer ${activeView === 'shop' && selectedCategory === 'ALL' ? 'text-[#FF4500]' : 'hover:text-white'}`}
           >
             <Store size={18} strokeWidth={2} />
             <span className="text-[8px] uppercase font-bold tracking-widest">SHOP</span>
@@ -2113,7 +2113,7 @@ export default function App() {
           >
             <ShoppingBag size={18} strokeWidth={2} />
             {cart.length > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 bg-accent text-black font-extrabold text-[8px] w-4 h-4 flex items-center justify-center rounded-full animate-pulse">
+              <span className="absolute -top-1.5 -right-1.5 bg-[#FF4500] text-black font-extrabold text-[8px] w-4 h-4 flex items-center justify-center rounded-full animate-pulse">
                 {cart.reduce((sum, item) => sum + item.quantity, 0)}
               </span>
             )}
