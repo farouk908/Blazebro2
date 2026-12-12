@@ -6,9 +6,10 @@ import { GoogleGenAI } from "@google/genai";
 import { v2 as cloudinary } from "cloudinary";
 import "dotenv/config";
 import crypto from "crypto";
+import dns from "dns";
 
 const app = express();
-const PORT = process.env.PORT || 3000;
+const PORT = Number(process.env.PORT) || 3000;
 
 app.use(express.json({ limit: '100mb' }));
 app.use(express.urlencoded({ limit: '100mb', extended: true }));
@@ -53,13 +54,79 @@ if (apiKey) {
 }
 
 // Supabase configuration
-const supabaseUrl = process.env.SUPABASE_URL;
-const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_ANON_KEY;
-let supabase = null;
+const supabaseUrl = process.env.SUPABASE_URL?.replace(/['",]/g, '').trim();
+const supabaseKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_ANON_KEY)?.replace(/['",]/g, '').trim();
+let supabase: ReturnType<typeof createClient<any>> | null = null;
+let supabaseReachable = false;
+let supabaseLastFailAt = 0;
+let supabaseWarnLogged = false;
+
+let supabaseHost: string | null = null;
 
 if (supabaseUrl && supabaseKey) {
-  supabase = createClient(supabaseUrl, supabaseKey);
-  console.log("Supabase client initialized for cloud persistence.");
+  try {
+    const parsedUrl = new URL(supabaseUrl);
+    if (parsedUrl.protocol === "https:" || parsedUrl.protocol === "http:") {
+      supabase = createClient<any>(supabaseUrl, supabaseKey);
+      supabaseHost = parsedUrl.hostname;
+      console.log("Supabase client initialized for cloud persistence.");
+    }
+  } catch {
+    console.log("Invalid SUPABASE_URL format; falling back to local database persistence.");
+  }
+}
+
+async function isSupabaseDnsReachable(): Promise<boolean> {
+  if (!supabaseHost) return false;
+  try {
+    await dns.promises.lookup(supabaseHost);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function syncToSupabase(data: any) {
+  if (!supabase) return;
+  if (!supabaseReachable && Date.now() - supabaseLastFailAt < 60_000) {
+    return;
+  }
+  if (!(await isSupabaseDnsReachable())) {
+    supabaseReachable = false;
+    supabaseLastFailAt = Date.now();
+    if (!supabaseWarnLogged) {
+      supabaseWarnLogged = true;
+      console.log("Supabase host unavailable (using local persistence).");
+    }
+    return;
+  }
+  try {
+    const { error } = await supabase.from('app_state').upsert({ id: 'main', data });
+    if (error) {
+      const msg = error.message || String(error);
+      const isNetworkErr = msg.includes("fetch failed") || msg.includes("ENOTFOUND") || msg.includes("ECONNREFUSED");
+      if (isNetworkErr) {
+        supabaseReachable = false;
+        supabaseLastFailAt = Date.now();
+        if (!supabaseWarnLogged) {
+          supabaseWarnLogged = true;
+          console.log("Supabase unreachable (using local persistence).");
+        }
+      } else {
+        console.log("Supabase sync notice:", msg);
+      }
+    } else {
+      supabaseReachable = true;
+      supabaseWarnLogged = false;
+    }
+  } catch {
+    supabaseReachable = false;
+    supabaseLastFailAt = Date.now();
+    if (!supabaseWarnLogged) {
+      supabaseWarnLogged = true;
+      console.log("Supabase unreachable (using local persistence).");
+    }
+  }
 }
 
 // Database JSON path - use user_products_db.json which is ignored in .gitignore to prevent synchronization overwrites
@@ -76,23 +143,60 @@ if (!fs.existsSync(DB_PATH) && fs.existsSync(OLD_DB_PATH)) {
   }
 }
 
-// Default initial database state
-const INITIAL_PRODUCTS = [];
+// Default initial database state (no fake/demo products)
+const INITIAL_PRODUCTS: any[] = [];
+
+const FAKE_DEMO_IDS = new Set([
+  "prod-acc-01",
+  "prod-acc-02",
+  "prod-acc-03",
+  "prod-acc-04",
+  "prod-01",
+  "prod-02",
+  "prod-03",
+  "prod-04",
+  "prod-05",
+]);
+
+const FAKE_DEMO_CODES = new Set([
+  "BLZ-01",
+  "BLZ-02",
+  "BLZ-03",
+  "BLZ-04",
+  "BLZ-05",
+  "BLZ-ACC-01",
+  "BLZ-ACC-02",
+  "BLZ-ACC-03",
+  "BLZ-ACC-04",
+]);
+
+function stripFakeProducts(products: any[]): any[] {
+  if (!Array.isArray(products)) return [];
+  return products.filter((p) => {
+    if (!p || !p.id) return false;
+    if (FAKE_DEMO_IDS.has(p.id)) return false;
+    if (typeof p.code === "string" && FAKE_DEMO_CODES.has(p.code.toUpperCase())) return false;
+    if (typeof p.image === "string" && (p.image.includes("images.unsplash.com") || p.image.includes("blz_0"))) {
+      return false;
+    }
+    return true;
+  });
+}
 
 const DEFAULT_SETTINGS = {
   whatsappNumber: "2348021709098", // Nigerian formatting
   latitude: "6.4542", // Lagos Coords
   longitude: "3.3887",
-  tagline: "BLAZEBRO // HIGH-PERFORMANCE BRUTALIST CONSTRUCTS FOR URBAN OUTPOSTS.",
+  tagline: "Contemporary footwear and everyday streetwear from Lagos Island.",
   adminPasscode: "1337",
   allowAiAdvisor: false,
   storeDiscount: 0
 };
 
 const INITIAL_STATS = {
-  views: 128,
-  whatsappClicks: 14,
-  potentialRevenue: 2245000
+  views: 0,
+  whatsappClicks: 0,
+  potentialRevenue: 0
 };
 
 // Database Memory Cache
@@ -102,36 +206,38 @@ function loadLocalDb() {
   try {
     if (fs.existsSync(DB_PATH)) {
       const raw = fs.readFileSync(DB_PATH, "utf-8");
-      return JSON.parse(raw);
+      const parsed = JSON.parse(raw);
+      parsed.products = stripFakeProducts(parsed.products);
+      if (!parsed.settings) parsed.settings = DEFAULT_SETTINGS;
+      if (!parsed.stats) parsed.stats = INITIAL_STATS;
+      if (!Array.isArray(parsed.orders)) parsed.orders = [];
+      return parsed;
     }
   } catch (err) {
     console.error("Error loading products database:", err);
   }
   
-  // Return default structure if file not found/corrupt
+  // Return clean empty structure if file not found/corrupt
   const defaultState = {
     products: INITIAL_PRODUCTS,
     settings: DEFAULT_SETTINGS,
     stats: INITIAL_STATS,
     orders: []
   };
-  saveLocalDb(defaultState);
+  saveLocalDb(defaultState, true);
   return defaultState;
 }
 
-function saveLocalDb(data: any) {
-  fs.writeFile(DB_PATH, JSON.stringify(data), "utf-8", (err) => {
-    if (err) {
-      console.error("Error saving local products database:", err);
-    }
-  });
+function saveLocalDb(data: any, skipSupabaseSync = false) {
+  try {
+    fs.writeFileSync(DB_PATH, JSON.stringify(data), "utf-8");
+  } catch (err) {
+    console.error("Error saving local products database:", err);
+  }
 
   // Backup to Supabase if configured
-  if (supabase) {
-    // Async write to Supabase without blocking
-    supabase.from('app_state').upsert({ id: 'main', data: data }).then(({error}: any) => {
-      if (error) console.error("Error saving to Supabase:", error);
-    });
+  if (supabase && !skipSupabaseSync) {
+    void syncToSupabase(data);
   }
 }
 
@@ -144,12 +250,26 @@ function loadDb() {
 }
 
 // Save state function
-function saveDb(data: any, keysToSync?: string[]) {
+function saveDb(data: any, _keysToSync?: string[]) {
   dbCache = data;
-  saveLocalDb(data);
-  }
+  saveLocalDb(data, false);
+}
 
 // API Routes
+app.get("/api/system/status", (_req, res) => {
+  const db = loadDb();
+  res.json({
+    supabaseConfigured: Boolean(supabase),
+    supabaseReachable: Boolean(supabase && supabaseReachable),
+    cloudinaryConfigured: Boolean(
+      process.env.CLOUDINARY_CLOUD_NAME &&
+      process.env.CLOUDINARY_API_KEY &&
+      process.env.CLOUDINARY_API_SECRET
+    ),
+    productCount: Array.isArray(db.products) ? db.products.length : 0
+  });
+});
+
 app.get("/api/products", (req, res) => {
   const db = loadDb();
   res.json(db.products);
@@ -256,6 +376,41 @@ app.post("/api/upload", async (req, res) => {
   }
 });
 
+// List real uploaded product media from Cloudinary
+app.get("/api/cloudinary/media", async (_req, res) => {
+  try {
+    if (!process.env.CLOUDINARY_CLOUD_NAME || !process.env.CLOUDINARY_API_KEY || !process.env.CLOUDINARY_API_SECRET) {
+      return res.status(503).json({ error: "Cloudinary is not configured in environment variables." });
+    }
+    let nextCursor: string | undefined = undefined;
+    const allResources: any[] = [];
+    do {
+      const result: any = await cloudinary.api.resources({
+        type: "upload",
+        prefix: "blazebro_uploads",
+        max_results: 500,
+        next_cursor: nextCursor
+      });
+      if (Array.isArray(result.resources)) {
+        allResources.push(...result.resources);
+      }
+      nextCursor = result.next_cursor;
+    } while (nextCursor);
+
+    const media = allResources
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+      .map((r: any) => ({
+        public_id: r.public_id,
+        url: r.secure_url,
+        created_at: r.created_at
+      }));
+    res.json({ success: true, media });
+  } catch (error: any) {
+    console.error("Cloudinary list error:", error);
+    res.status(500).json({ error: error.message || "Failed to list Cloudinary media" });
+  }
+});
+
 // Gemini endpoints
 app.post("/api/ai/size-advisor", async (req, res) => {
   const { height, weight, productCode, productName, preferredFit } = req.body;
@@ -333,17 +488,48 @@ app.post("/api/ai/describe", async (req, res) => {
 // Vite & Static file handler
 async function start() {
   if (supabase) {
-    console.log("Attempting to restore database from Supabase...");
-    try {
-      const { data: row, error } = await supabase.from('app_state').select('data').eq('id', 'main').single();
-      if (error) {
-        console.log("No existing state in Supabase, starting fresh or using local.");
-      } else if (row && row.data) {
-        console.log("Restored state from Supabase.");
-        saveLocalDb(row.data);
+    if (!(await isSupabaseDnsReachable())) {
+      supabaseReachable = false;
+      supabaseLastFailAt = Date.now();
+      supabaseWarnLogged = true;
+      console.log("Supabase host unavailable at startup (using local persistence).");
+    } else {
+      console.log("Attempting to restore database from Supabase...");
+      try {
+        const { data: row, error } = await supabase.from('app_state').select('data').eq('id', 'main').single();
+        if (!error && row && (row as any).data) {
+          const remoteData = (row as any).data;
+          remoteData.products = stripFakeProducts(remoteData.products);
+          console.log(`Restored ${remoteData.products.length} products from Supabase app_state.`);
+          dbCache = remoteData;
+          saveLocalDb(remoteData, true);
+          supabaseReachable = true;
+        } else if (error && (error.message?.includes("fetch failed") || error.message?.includes("ENOTFOUND"))) {
+          supabaseReachable = false;
+          supabaseLastFailAt = Date.now();
+          supabaseWarnLogged = true;
+          console.log("Supabase host unreachable at startup (using local persistence).");
+        } else {
+          if (error) {
+            console.log("Supabase app_state lookup note:", error.message);
+          }
+          // Fallback: check if products live directly in a `products` table
+          const { data: rows, error: prodErr } = await supabase.from('products').select('*');
+          if (!prodErr && Array.isArray(rows) && rows.length > 0) {
+            const local = loadLocalDb();
+            local.products = stripFakeProducts(rows);
+            dbCache = local;
+            saveLocalDb(local, true);
+            supabaseReachable = true;
+            console.log(`Restored ${local.products.length} products from Supabase products table.`);
+          }
+        }
+      } catch {
+        supabaseReachable = false;
+        supabaseLastFailAt = Date.now();
+        supabaseWarnLogged = true;
+        console.log("Supabase unavailable at startup (using local persistence).");
       }
-    } catch(err) {
-      console.error("Failed to restore from Supabase:", err);
     }
   }
 

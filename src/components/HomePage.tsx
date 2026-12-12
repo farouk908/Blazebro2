@@ -1,78 +1,237 @@
-import React, { useState, useEffect } from 'react';
-import { ArrowRight, ShoppingBag } from 'lucide-react';
+import { ArrowRight, MapPin, MessageCircle } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Product } from '../types';
+import heroCampaignImg from '../assets/images/blazebro_hero_campaign_1797053774867.jpg';
+import craftShowroomImg from '../assets/images/blazebro_storefront_craft_1797053776293.jpg';
 
 interface HomePageProps {
-  onNavigateShop: () => void;
+  onNavigateShop: (category?: string) => void;
   products: Product[];
   onSelectProduct: (product: Product) => void;
   getProductImage: (imageKey: string) => string;
+  formatNaira: (value: number) => string;
+  storeDiscount: number;
+  whatsappLink: string;
 }
 
-export default function HomePage({ onNavigateShop, products, onSelectProduct, getProductImage }: HomePageProps) {
-  const [featuredProducts, setFeaturedProducts] = useState<Product[]>([]);
+const DEPARTMENTS = [
+  { label: 'Sneakers', category: 'SNEAKERS', note: 'Everyday & court silhouettes' },
+  { label: 'Corporate & Dress', category: 'CORPORATE SHOES', note: 'Polished leather footwear' },
+  { label: 'Slides & Sandals', category: 'SLIDE', note: 'Easy warm-weather pairs' },
+  { label: 'Apparel & Denim', category: 'CLOTHE', note: 'Tees, shirts & structured denim' },
+];
 
-  useEffect(() => {
-    if (products.length > 0) {
-      const shuffled = [...products].sort(() => 0.5 - Math.random());
-      setFeaturedProducts(shuffled.slice(0, 3));
-    }
-  }, [products]);
+export default function HomePage({
+  onNavigateShop,
+  products,
+  onSelectProduct,
+  getProductImage,
+  formatNaira,
+  storeDiscount,
+  whatsappLink,
+}: HomePageProps) {
+  const featuredProducts = products.slice(0, 6);
 
   return (
-    <motion.div 
+    <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      className="min-h-[80vh] flex flex-col justify-center items-center text-center p-8 bg-zinc-50 relative overflow-hidden"
+      transition={{ duration: 0.35 }}
+      className="bg-[#FAF9F6]"
     >
-      {/* Subtle grid background */}
-      <div className="absolute inset-0 z-0 opacity-[0.03]" 
-           style={{ backgroundImage: 'linear-gradient(to right, #000 1px, transparent 1px), linear-gradient(to bottom, #000 1px, transparent 1px)', backgroundSize: '40px 40px' }} 
-      />
-
-      <div className="space-y-16 max-w-4xl relative z-10 w-full">
-        <div className="space-y-8">
-          <div className="space-y-2">
-            <h1 className="font-display font-extrabold text-6xl md:text-8xl tracking-tighter uppercase text-black">
-              BLAZEBRO®
-            </h1>
-            <p className="text-xs md:text-sm text-zinc-500 uppercase tracking-[0.2em] font-mono">
-              // HIGH-PERFORMANCE BRUTALIST CONSTRUCTS.
+      {/* 1. Editorial Split Hero */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-16 md:pt-14 md:pb-24">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+          <div className="lg:col-span-5 space-y-6">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#5E5B55]">
+              Lagos Island Flagship
             </p>
-          </div>
-          
-          <div className="h-px w-24 bg-black mx-auto" />
+            <h1 className="font-display font-semibold text-4xl sm:text-5xl lg:text-[3.75rem] leading-[1.06] tracking-tight text-[#141413]">
+              Footwear and wardrobe essentials built for daily wear.
+            </h1>
+            <p className="text-base text-[#5E5B55] leading-relaxed max-w-md">
+              Curated sneakers, leather shoes, slides, and heavyweight apparel from our Mandilas showroom, delivered across Nigeria.
+            </p>
 
-          <button 
-            onClick={onNavigateShop}
-            className="bg-black text-white hover:bg-[#FF4500] hover:text-white transition-colors px-10 py-5 font-mono font-bold tracking-widest text-sm flex items-center gap-3 cursor-pointer mx-auto shadow-xl"
-            style={{ clipPath: 'polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px))' }}
-          >
-            <ShoppingBag size={18} />
-            [ ENTER THE SHOP ]
-            <ArrowRight size={18} />
-          </button>
-        </div>
-
-        {featuredProducts.length > 0 && (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {featuredProducts.map((product, index) => (
-              <button 
-                key={product.id}
-                onClick={() => onSelectProduct(product)}
-                className={`group p-4 border border-black hover:border-[#FF4500] transition-all bg-white shadow-[4px_4px_0_0_rgba(0,0,0,1)] hover:shadow-[8px_8px_0_0_rgba(0,0,0,1)] hover:-translate-y-1 hover:-translate-x-1 text-left ${index > 0 ? 'hidden md:block' : ''}`}
+            <div className="flex flex-wrap items-center gap-4 pt-2">
+              <button
+                type="button"
+                onClick={() => onNavigateShop('ALL')}
+                className="inline-flex items-center gap-2.5 bg-[#141413] text-[#FAF9F6] hover:bg-[#C2410C] transition-colors px-7 py-3.5 text-sm font-medium rounded-sm cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#141413]"
               >
-                <div className="aspect-square bg-zinc-100 mb-4 overflow-hidden">
-                  <img src={getProductImage(product.image)} alt={product.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                <span>Shop Collection</span>
+                <ArrowRight size={16} />
+              </button>
+
+              <a
+                href="#showroom"
+                className="inline-flex items-center gap-2 border border-[#141413]/20 hover:border-[#141413] text-[#141413] transition-colors px-6 py-3.5 text-sm font-medium rounded-sm"
+              >
+                <MapPin size={15} />
+                <span>Visit Store</span>
+              </a>
+            </div>
+          </div>
+
+          <div className="lg:col-span-7">
+            <div className="aspect-[16/10] w-full overflow-hidden rounded-sm bg-[#F3F1EC] border border-[#E5E1D8]">
+              <img
+                src={heroCampaignImg}
+                alt="BlazeBro footwear and denim display inside the boutique showroom"
+                className="w-full h-full object-cover"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 2. Featured Collection & Shop Departments */}
+      <section className="border-t border-[#E5E1D8] bg-white">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-20 space-y-12">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div className="space-y-1.5">
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#5E5B55]">
+                {featuredProducts.length > 0 ? 'New Arrivals' : 'Departments'}
+              </p>
+              <h2 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#141413]">
+                {featuredProducts.length > 0 ? 'Selected Pieces' : 'Browse by Category'}
+              </h2>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => onNavigateShop('ALL')}
+              className="inline-flex items-center gap-2 text-sm font-medium text-[#141413] hover:text-[#C2410C] transition-colors cursor-pointer self-start sm:self-auto"
+            >
+              <span>View full catalog</span>
+              <ArrowRight size={15} />
+            </button>
+          </div>
+
+          {featuredProducts.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
+              {featuredProducts.map((product) => {
+                const discountedPrice =
+                  storeDiscount > 0 ? product.price * (1 - storeDiscount / 100) : product.price;
+                return (
+                  <button
+                    key={product.id}
+                    type="button"
+                    onClick={() => onSelectProduct(product)}
+                    className="group text-left bg-[#FAF9F6] border border-[#E5E1D8] hover:border-[#141413]/40 rounded-sm overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#141413]"
+                  >
+                    <div className="aspect-square bg-[#F3F1EC] overflow-hidden relative">
+                      <img
+                        src={getProductImage(product.image)}
+                        alt={product.name}
+                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                        referrerPolicy="no-referrer"
+                      />
+                      {product.stock <= 2 && product.stock > 0 && (
+                        <span className="absolute top-3 left-3 bg-white/95 text-[#141413] text-xs font-medium px-2.5 py-1 border border-[#E5E1D8]">
+                          Only {product.stock} left
+                        </span>
+                      )}
+                    </div>
+                    <div className="p-4 sm:p-5 space-y-1.5">
+                      <p className="text-xs font-medium uppercase tracking-wider text-[#5E5B55]">
+                        {product.category}
+                      </p>
+                      <h3 className="text-base font-semibold text-[#141413] group-hover:text-[#C2410C] transition-colors line-clamp-1">
+                        {product.name}
+                      </h3>
+                      <div className="flex items-center gap-2 pt-0.5 tabular-nums text-[15px]">
+                        <span className="font-semibold text-[#141413]">
+                          {formatNaira(discountedPrice)}
+                        </span>
+                        {storeDiscount > 0 && (
+                          <span className="text-xs text-[#5E5B55] line-through">
+                            {formatNaira(product.price)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Department Links */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {DEPARTMENTS.map((dept) => (
+              <button
+                key={dept.category}
+                type="button"
+                onClick={() => onNavigateShop(dept.category)}
+                className="group p-5 bg-[#FAF9F6] border border-[#E5E1D8] hover:border-[#141413] rounded-sm text-left transition-colors cursor-pointer flex items-center justify-between gap-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#141413]"
+              >
+                <div>
+                  <h3 className="text-base font-semibold text-[#141413] group-hover:text-[#C2410C] transition-colors">
+                    {dept.label}
+                  </h3>
+                  <p className="text-xs text-[#5E5B55] mt-1">{dept.note}</p>
                 </div>
-                <h4 className="font-bold uppercase text-sm">{product.name}</h4>
-                <p className="text-xs text-zinc-500 uppercase">{product.category}</p>
+                <ArrowRight
+                  size={16}
+                  className="text-[#5E5B55] group-hover:text-[#141413] group-hover:translate-x-0.5 transition-all shrink-0"
+                />
               </button>
             ))}
           </div>
-        )}
-      </div>
+        </div>
+      </section>
+
+      {/* 3. Flagship Showroom & Direct Service */}
+      <section id="showroom" className="border-t border-[#E5E1D8] bg-[#FAF9F6]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-24">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+            <div className="lg:col-span-6">
+              <div className="aspect-[4/3] w-full overflow-hidden rounded-sm bg-[#F3F1EC] border border-[#E5E1D8]">
+                <img
+                  src={craftShowroomImg}
+                  alt="Leather loafers, sneakers, and folded raw denim inside BlazeBro Lagos Island store"
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            </div>
+
+            <div className="lg:col-span-6 space-y-6">
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#5E5B55]">
+                Mandilas Showroom
+              </p>
+              <h2 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#141413]">
+                Try in person on Lagos Island, or order directly on WhatsApp.
+              </h2>
+              <p className="text-base text-[#5E5B55] leading-relaxed">
+                Visit us at Progress Plaza, Shop A11, Ground Floor, Imam Ligali Street, Mandilas, Lagos Island. Every pair and garment is inspected in-store before dispatch anywhere in Nigeria.
+              </p>
+
+              <div className="flex flex-wrap items-center gap-4 pt-2">
+                {whatsappLink && (
+                  <a
+                    href={whatsappLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2.5 bg-[#141413] text-[#FAF9F6] hover:bg-[#C2410C] transition-colors px-6 py-3.5 text-sm font-medium rounded-sm"
+                  >
+                    <MessageCircle size={16} />
+                    <span>Message on WhatsApp</span>
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onNavigateShop('ALL')}
+                  className="inline-flex items-center gap-2 text-sm font-medium text-[#141413] hover:text-[#C2410C] px-2 py-3 cursor-pointer"
+                >
+                  <span>Browse All Stock</span>
+                  <ArrowRight size={15} />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
     </motion.div>
   );
 }
