@@ -1,8 +1,6 @@
 import { ArrowRight, MapPin, MessageCircle } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Product } from '../types';
-import heroCampaignImg from '../assets/images/blazebro_hero_campaign_1797053774867.jpg';
-import craftShowroomImg from '../assets/images/blazebro_storefront_craft_1797053776293.jpg';
 
 interface HomePageProps {
   onNavigateShop: (category?: string) => void;
@@ -30,19 +28,20 @@ export default function HomePage({
   storeDiscount,
   whatsappLink,
 }: HomePageProps) {
+  const heroProduct = products.find((p) => Boolean(p.image));
   const featuredProducts = products.slice(0, 6);
 
   return (
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      transition={{ duration: 0.35 }}
+      transition={{ duration: 0.3 }}
       className="bg-[#FAF9F6]"
     >
-      {/* 1. Editorial Split Hero */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-16 md:pt-14 md:pb-24">
+      {/* 1. Editorial Hero — only displays real added product photo if available, otherwise leaves the space blank */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-16 md:pt-16 md:pb-24">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-          <div className="lg:col-span-5 space-y-6">
+          <div className="lg:col-span-6 space-y-6">
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#5E5B55]">
               Lagos Island Flagship
             </p>
@@ -73,19 +72,42 @@ export default function HomePage({
             </div>
           </div>
 
-          <div className="lg:col-span-7">
-            <div className="aspect-[16/10] w-full overflow-hidden rounded-sm bg-[#F3F1EC] border border-[#E5E1D8]">
-              <img
-                src={heroCampaignImg}
-                alt="BlazeBro footwear and denim display inside the boutique showroom"
-                className="w-full h-full object-cover"
-              />
-            </div>
+          <div className="lg:col-span-6">
+            {heroProduct && heroProduct.image ? (
+              <button
+                type="button"
+                onClick={() => onSelectProduct(heroProduct)}
+                className="group block w-full text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#141413]"
+              >
+                <div className="aspect-[4/3] w-full overflow-hidden rounded-sm bg-[#F3F1EC] border border-[#E5E1D8]">
+                  <img
+                    src={getProductImage(heroProduct.image)}
+                    alt={heroProduct.name}
+                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                    referrerPolicy="no-referrer"
+                  />
+                </div>
+                <div className="flex items-center justify-between pt-3 text-sm">
+                  <span className="font-medium text-[#141413] group-hover:text-[#C2410C] transition-colors">
+                    {heroProduct.name}
+                  </span>
+                  <span className="tabular-nums font-semibold text-[#141413]">
+                    {formatNaira(
+                      storeDiscount > 0
+                        ? heroProduct.price * (1 - storeDiscount / 100)
+                        : heroProduct.price
+                    )}
+                  </span>
+                </div>
+              </button>
+            ) : (
+              <div className="aspect-[4/3] w-full" aria-hidden="true" />
+            )}
           </div>
         </div>
       </section>
 
-      {/* 2. Featured Collection & Shop Departments */}
+      {/* 2. Added Products Grid (only renders when real products exist) & Shop Departments */}
       <section className="border-t border-[#E5E1D8] bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-20 space-y-12">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
@@ -184,50 +206,38 @@ export default function HomePage({
 
       {/* 3. Flagship Showroom & Direct Service */}
       <section id="showroom" className="border-t border-[#E5E1D8] bg-[#FAF9F6]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-24">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
-            <div className="lg:col-span-6">
-              <div className="aspect-[4/3] w-full overflow-hidden rounded-sm bg-[#F3F1EC] border border-[#E5E1D8]">
-                <img
-                  src={craftShowroomImg}
-                  alt="Leather loafers, sneakers, and folded raw denim inside BlazeBro Lagos Island store"
-                  className="w-full h-full object-cover"
-                />
-              </div>
-            </div>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-20">
+          <div className="max-w-2xl space-y-5">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#5E5B55]">
+              Mandilas Showroom
+            </p>
+            <h2 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#141413]">
+              Visit our Lagos Island store or order on WhatsApp.
+            </h2>
+            <p className="text-base text-[#5E5B55] leading-relaxed">
+              Progress Plaza, Shop A11, Ground Floor, Imam Ligali Street, Mandilas, Lagos Island. Every order is confirmed and shipped nationwide across Nigeria.
+            </p>
 
-            <div className="lg:col-span-6 space-y-6">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#5E5B55]">
-                Mandilas Showroom
-              </p>
-              <h2 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#141413]">
-                Try in person on Lagos Island, or order directly on WhatsApp.
-              </h2>
-              <p className="text-base text-[#5E5B55] leading-relaxed">
-                Visit us at Progress Plaza, Shop A11, Ground Floor, Imam Ligali Street, Mandilas, Lagos Island. Every pair and garment is inspected in-store before dispatch anywhere in Nigeria.
-              </p>
-
-              <div className="flex flex-wrap items-center gap-4 pt-2">
-                {whatsappLink && (
-                  <a
-                    href={whatsappLink}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2.5 bg-[#141413] text-[#FAF9F6] hover:bg-[#C2410C] transition-colors px-6 py-3.5 text-sm font-medium rounded-sm"
-                  >
-                    <MessageCircle size={16} />
-                    <span>Message on WhatsApp</span>
-                  </a>
-                )}
-                <button
-                  type="button"
-                  onClick={() => onNavigateShop('ALL')}
-                  className="inline-flex items-center gap-2 text-sm font-medium text-[#141413] hover:text-[#C2410C] px-2 py-3 cursor-pointer"
+            <div className="flex flex-wrap items-center gap-4 pt-2">
+              {whatsappLink && (
+                <a
+                  href={whatsappLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2.5 bg-[#141413] text-[#FAF9F6] hover:bg-[#C2410C] transition-colors px-6 py-3.5 text-sm font-medium rounded-sm"
                 >
-                  <span>Browse All Stock</span>
-                  <ArrowRight size={15} />
-                </button>
-              </div>
+                  <MessageCircle size={16} />
+                  <span>Message on WhatsApp</span>
+                </a>
+              )}
+              <button
+                type="button"
+                onClick={() => onNavigateShop('ALL')}
+                className="inline-flex items-center gap-2 text-sm font-medium text-[#141413] hover:text-[#C2410C] px-2 py-3 cursor-pointer"
+              >
+                <span>Browse Shop</span>
+                <ArrowRight size={15} />
+              </button>
             </div>
           </div>
         </div>
