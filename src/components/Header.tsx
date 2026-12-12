@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Menu, Search, ShoppingBag, X } from 'lucide-react';
+import blazeLogo from '../assets/images/blazebro_circle_logo_1797054727459.jpg';
 
 interface HeaderProps {
   activeView: 'home' | 'shop' | 'admin';
@@ -68,13 +69,16 @@ export default function Header({
             setMobileMenuOpen(false);
           }}
           aria-label="BlazeBro Home"
-          className="flex items-center shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#141413]"
+          className="flex items-center gap-2.5 shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#141413]"
         >
           <img
-            src="/assets/aistudio/a8dffec8-9931-4a7f-9234-20b02d26bb71__1__b512c4e4.jfif"
+            src={blazeLogo}
             alt="BlazeBro"
-            className="h-12 sm:h-13 w-auto object-contain mix-blend-multiply"
+            className="w-11 h-11 rounded-full object-cover"
           />
+          <span className="font-display text-2xl font-semibold tracking-tight text-[#141413] hidden sm:inline">
+            BlazeBro
+          </span>
         </button>
 
         {/* Center: Navigation Links */}

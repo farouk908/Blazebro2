@@ -1,4 +1,5 @@
 import { MapPin, MessageCircle } from 'lucide-react';
+import blazeLogo from '../assets/images/blazebro_circle_logo_1797054727459.jpg';
 
 interface FooterProps {
   whatsappDisplay: string;
@@ -22,13 +23,16 @@ export default function Footer({
             type="button"
             onClick={onNavigateHome}
             aria-label="BlazeBro Home"
-            className="inline-flex items-center cursor-pointer"
+            className="inline-flex items-center gap-3 cursor-pointer"
           >
             <img
-              src="/assets/aistudio/a8dffec8-9931-4a7f-9234-20b02d26bb71__1__b512c4e4.jfif"
+              src={blazeLogo}
               alt="BlazeBro"
-              className="h-16 w-auto object-contain mix-blend-multiply"
+              className="w-14 h-14 rounded-full object-cover"
             />
+            <span className="font-display text-2xl font-semibold tracking-tight text-[#141413]">
+              BlazeBro
+            </span>
           </button>
           <p className="text-sm text-[#5E5B55] leading-relaxed max-w-sm">
             Contemporary footwear, leather shoes, slides, denim, and everyday streetwear based in Lagos, Nigeria.
