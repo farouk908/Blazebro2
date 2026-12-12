@@ -1,6 +1,5 @@
 import { FormEvent, useState } from 'react';
 import { CheckCircle2, ExternalLink, Minus, Plus, Trash2, X } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
 import { CartItem } from '../types';
 import { formatCategoryLabel } from './ShopView';
 
@@ -59,17 +58,11 @@ export default function CartDrawer({
     onClose();
   };
 
+  if (!open) return null;
+
   return (
-    <AnimatePresence>
-      {open && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-[#141413]/45 backdrop-blur-xs">
-          <motion.div
-            initial={{ x: '100%' }}
-            animate={{ x: 0 }}
-            exit={{ x: '100%' }}
-            transition={{ type: 'tween', duration: 0.25 }}
-            className="w-full max-w-md bg-[#FAF9F6] h-full flex flex-col border-l border-[#E5E1D8] shadow-2xl"
-          >
+    <div className="fixed inset-0 z-50 flex justify-end bg-[#141413]/45 backdrop-blur-xs">
+      <div className="w-full max-w-md bg-[#FAF9F6] h-full flex flex-col border-l border-[#E5E1D8] shadow-2xl">
             {/* Header */}
             <div className="flex items-center justify-between px-6 py-4 border-b border-[#E5E1D8] bg-white">
               <h2 className="font-display text-2xl font-semibold text-[#141413]">
@@ -229,9 +222,7 @@ export default function CartDrawer({
                 </form>
               </div>
             )}
-          </motion.div>
-        </div>
-      )}
-    </AnimatePresence>
+      </div>
+    </div>
   );
 }

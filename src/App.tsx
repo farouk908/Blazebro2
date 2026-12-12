@@ -1,15 +1,15 @@
 import LZString from 'lz-string';
-import { FormEvent, useEffect, useRef, useState } from 'react';
+import { FormEvent, lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
-import AdminView from './components/AdminView';
-import CartDrawer from './components/CartDrawer';
 import Footer from './components/Footer';
 import Header from './components/Header';
 import HomePage from './components/HomePage';
-import ProductDetailView from './components/ProductDetailView';
-import ShopView from './components/ShopView';
 import { CartItem, Product, SystemSettings } from './types';
+
+const AdminView = lazy(() => import('./components/AdminView'));
+const CartDrawer = lazy(() => import('./components/CartDrawer'));
+const ProductDetailView = lazy(() => import('./components/ProductDetailView'));
+const ShopView = lazy(() => import('./components/ShopView'));
 
 const FAKE_DEMO_IDS = new Set([
   'prod-acc-01',
@@ -56,15 +56,15 @@ const stripFakeProducts = (list: unknown): Product[] => {
 };
 
 const safeGetLocalStorage = (key: string) => {
-  const data = localStorage.getItem(key);
-  if (!data) return null;
-  if (data.startsWith('{') || data.startsWith('[')) {
-    return data;
-  }
   try {
+    const data = localStorage.getItem(key);
+    if (!data) return null;
+    if (data.startsWith('{') || data.startsWith('[')) {
+      return data;
+    }
     return LZString.decompressFromUTF16(data) || data;
   } catch {
-    return data;
+    return null;
   }
 };
 
@@ -82,6 +82,26 @@ const safeSetLocalStorage = (key: string, value: string) => {
       }
     } catch {
       // Ignore storage quota cleanup error
+    }
+  }
+};
+
+const fetchWithTimeout = async (url: string, options: RequestInit = {}, timeoutMs = 8000) => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+const clearUrlHash = () => {
+  if (window.location.hash) {
+    try {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    } catch {
+      window.location.hash = '';
     }
   }
 };
@@ -168,7 +188,6 @@ export default function App() {
     } else if (initialHash === '#shop' || initialHash.startsWith('#product-')) {
       setActiveView('shop');
     } else {
-      window.location.hash = '';
       setActiveView('home');
     }
 
@@ -248,7 +267,7 @@ export default function App() {
         // Ignore corrupt cache
       }
 
-      const res = await fetch('/api/products');
+      const res = await fetchWithTimeout('/api/products');
       const rawData = await res.json();
       const data = stripFakeProducts(rawData);
 
@@ -299,7 +318,7 @@ export default function App() {
 
   const fetchSettings = async () => {
     try {
-      const res = await fetch('/api/settings');
+      const res = await fetchWithTimeout('/api/settings');
       const data = await res.json();
       setSettings(data);
       safeSetLocalStorage('blazebro_settings_cache', JSON.stringify(data));
@@ -317,7 +336,13 @@ export default function App() {
 
   const incrementViews = async () => {
     try {
-      await fetch('/api/stats/increment-views', { method: 'POST' });
+      if (sessionStorage.getItem('blazebro_viewed')) return;
+      sessionStorage.setItem('blazebro_viewed', '1');
+    } catch {
+      // Ignore sessionStorage restrictions
+    }
+    try {
+      await fetch('/api/stats/increment-views', { method: 'POST', keepalive: true });
     } catch {
       // Ignore view counter error
     }
@@ -839,7 +864,7 @@ export default function App() {
   const navigateHome = () => {
     setActiveView('home');
     setSelectedProduct(null);
-    window.location.hash = '';
+    clearUrlHash();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -890,84 +915,92 @@ export default function App() {
           />
         )}
 
-        {activeView === 'shop' &&
-          (!selectedProduct ? (
-            <ShopView
-              products={products}
-              filteredProducts={filteredProducts}
-              categories={categories}
-              selectedCategory={selectedCategory}
-              setSelectedCategory={setSelectedCategory}
-              sortBy={sortBy}
-              setSortBy={setSortBy}
-              searchQuery={searchQuery}
-              setSearchQuery={setSearchQuery}
-              searchInputRef={searchInputRef}
-              getCategoryCount={getCategoryCount}
-              getProductImage={getProductImage}
-              formatNaira={formatNaira}
-              storeDiscount={settings.storeDiscount}
-              onSelectProduct={selectProduct}
-              onQuickAdd={(product) => {
-                const defaultSize =
-                  product.sizes && product.sizes.length > 0 ? product.sizes[0] : 'OS';
-                addToCart(product, defaultSize);
-              }}
-              systemStatus={systemStatus}
-            />
-          ) : (
-            <ProductDetailView
-              product={selectedProduct}
-              mediaList={getProductMediaList(selectedProduct)}
-              activeMediaIndex={activeMediaIndex}
-              setActiveMediaIndex={setActiveMediaIndex}
-              selectedSize={selectedSize}
-              setSelectedSize={setSelectedSize}
-              getProductImage={getProductImage}
-              formatNaira={formatNaira}
-              storeDiscount={settings.storeDiscount}
-              onBack={goBackToCatalog}
-              onSelectCategory={setSelectedCategory}
-              onAddToCart={addToCart}
-            />
-          ))}
+        <Suspense
+          fallback={
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 text-sm text-[#5E5B55]">
+              Loading...
+            </div>
+          }
+        >
+          {activeView === 'shop' &&
+            (!selectedProduct ? (
+              <ShopView
+                products={products}
+                filteredProducts={filteredProducts}
+                categories={categories}
+                selectedCategory={selectedCategory}
+                setSelectedCategory={setSelectedCategory}
+                sortBy={sortBy}
+                setSortBy={setSortBy}
+                searchQuery={searchQuery}
+                setSearchQuery={setSearchQuery}
+                searchInputRef={searchInputRef}
+                getCategoryCount={getCategoryCount}
+                getProductImage={getProductImage}
+                formatNaira={formatNaira}
+                storeDiscount={settings.storeDiscount}
+                onSelectProduct={selectProduct}
+                onQuickAdd={(product) => {
+                  const defaultSize =
+                    product.sizes && product.sizes.length > 0 ? product.sizes[0] : 'OS';
+                  addToCart(product, defaultSize);
+                }}
+                systemStatus={systemStatus}
+              />
+            ) : (
+              <ProductDetailView
+                product={selectedProduct}
+                mediaList={getProductMediaList(selectedProduct)}
+                activeMediaIndex={activeMediaIndex}
+                setActiveMediaIndex={setActiveMediaIndex}
+                selectedSize={selectedSize}
+                setSelectedSize={setSelectedSize}
+                getProductImage={getProductImage}
+                formatNaira={formatNaira}
+                storeDiscount={settings.storeDiscount}
+                onBack={goBackToCatalog}
+                onSelectCategory={setSelectedCategory}
+                onAddToCart={addToCart}
+              />
+            ))}
 
-        {activeView === 'admin' && isAdminUnlocked && (
-          <AdminView
-            products={products}
-            settings={settings}
-            cachedBackupCount={cachedBackupCount}
-            editingProduct={editingProduct}
-            setEditingProduct={setEditingProduct}
-            newSpecInput={newSpecInput}
-            setNewSpecInput={setNewSpecInput}
-            mediaUrlInput={mediaUrlInput}
-            setMediaUrlInput={setMediaUrlInput}
-            isDragging={isDragging}
-            setIsDragging={setIsDragging}
-            adminNotice={adminNotice}
-            cloudinaryVault={cloudinaryVault}
-            loadingVault={loadingVault}
-            vaultOpen={vaultOpen}
-            setVaultOpen={setVaultOpen}
-            formatNaira={formatNaira}
-            formatPhoneNumber={formatPhoneNumber}
-            getProductImage={getProductImage}
-            onLogout={() => {
-              setIsAdminUnlocked(false);
-              setActiveView('home');
-              window.location.hash = '';
-            }}
-            onUpdateSettings={updateSettings}
-            onStartNewProduct={startNewProduct}
-            onStartEditProduct={startEditProduct}
-            onSaveProduct={saveProduct}
-            onDeleteProduct={deleteProduct}
-            onMediaFiles={handleMediaFiles}
-            onLoadCloudinaryVault={loadCloudinaryVault}
-            onRestoreBackupProducts={restoreBackupProducts}
-          />
-        )}
+          {activeView === 'admin' && isAdminUnlocked && (
+            <AdminView
+              products={products}
+              settings={settings}
+              cachedBackupCount={cachedBackupCount}
+              editingProduct={editingProduct}
+              setEditingProduct={setEditingProduct}
+              newSpecInput={newSpecInput}
+              setNewSpecInput={setNewSpecInput}
+              mediaUrlInput={mediaUrlInput}
+              setMediaUrlInput={setMediaUrlInput}
+              isDragging={isDragging}
+              setIsDragging={setIsDragging}
+              adminNotice={adminNotice}
+              cloudinaryVault={cloudinaryVault}
+              loadingVault={loadingVault}
+              vaultOpen={vaultOpen}
+              setVaultOpen={setVaultOpen}
+              formatNaira={formatNaira}
+              formatPhoneNumber={formatPhoneNumber}
+              getProductImage={getProductImage}
+              onLogout={() => {
+                setIsAdminUnlocked(false);
+                setActiveView('home');
+                clearUrlHash();
+              }}
+              onUpdateSettings={updateSettings}
+              onStartNewProduct={startNewProduct}
+              onStartEditProduct={startEditProduct}
+              onSaveProduct={saveProduct}
+              onDeleteProduct={deleteProduct}
+              onMediaFiles={handleMediaFiles}
+              onLoadCloudinaryVault={loadCloudinaryVault}
+              onRestoreBackupProducts={restoreBackupProducts}
+            />
+          )}
+        </Suspense>
       </div>
 
       <Footer
@@ -977,80 +1010,77 @@ export default function App() {
         onNavigateHome={navigateHome}
       />
 
-      <CartDrawer
-        open={cartOpen}
-        onClose={() => setCartOpen(false)}
-        cart={cart}
-        storeDiscount={settings.storeDiscount}
-        getProductImage={getProductImage}
-        formatNaira={formatNaira}
-        onUpdateQty={updateCartQty}
-        onRemoveItem={removeFromCart}
-        onCheckout={handleCheckout}
-      />
+      {cartOpen && (
+        <Suspense fallback={null}>
+          <CartDrawer
+            open={cartOpen}
+            onClose={() => setCartOpen(false)}
+            cart={cart}
+            storeDiscount={settings.storeDiscount}
+            getProductImage={getProductImage}
+            formatNaira={formatNaira}
+            onUpdateQty={updateCartQty}
+            onRemoveItem={removeFromCart}
+            onCheckout={handleCheckout}
+          />
+        </Suspense>
+      )}
 
       {/* Admin Passcode Modal */}
-      <AnimatePresence>
-        {showPasscodeModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#141413]/55 backdrop-blur-xs p-4">
-            <motion.div
-              initial={{ scale: 0.96, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.96, opacity: 0 }}
-              className="w-full max-w-sm bg-white border border-[#E5E1D8] rounded-sm p-6 shadow-xl space-y-5"
-            >
-              <div className="flex items-center justify-between border-b border-[#E5E1D8] pb-3">
-                <h2 className="font-display text-2xl font-semibold text-[#141413]">
-                  Store Admin
-                </h2>
-                <button
-                  type="button"
-                  aria-label="Close modal"
-                  onClick={() => {
-                    setShowPasscodeModal(false);
-                    setActiveView('home');
-                    window.location.hash = '';
-                  }}
-                  className="p-1.5 text-[#5E5B55] hover:text-[#141413] cursor-pointer"
-                >
-                  <X size={18} />
-                </button>
+      {showPasscodeModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#141413]/55 backdrop-blur-xs p-4">
+          <div className="w-full max-w-sm bg-white border border-[#E5E1D8] rounded-sm p-6 shadow-xl space-y-5">
+            <div className="flex items-center justify-between border-b border-[#E5E1D8] pb-3">
+              <h2 className="font-display text-2xl font-semibold text-[#141413]">
+                Store Admin
+              </h2>
+              <button
+                type="button"
+                aria-label="Close modal"
+                onClick={() => {
+                  setShowPasscodeModal(false);
+                  setActiveView('home');
+                  clearUrlHash();
+                }}
+                className="p-1.5 text-[#5E5B55] hover:text-[#141413] cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <p className="text-sm text-[#5E5B55]">
+              Enter the store passcode to manage inventory and settings.
+            </p>
+
+            <form onSubmit={handleAdminUnlock} className="space-y-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-[#5E5B55] block">Passcode</label>
+                <input
+                  required
+                  type="password"
+                  value={passcodeInput}
+                  onChange={(e) => setPasscodeInput(e.target.value)}
+                  placeholder="Enter passcode"
+                  className="w-full h-11 bg-[#FAF9F6] border border-[#E5E1D8] focus:border-[#141413] rounded-sm px-4 text-sm outline-none"
+                />
               </div>
 
-              <p className="text-sm text-[#5E5B55]">
-                Enter the store passcode to manage inventory and settings.
-              </p>
+              {adminError && (
+                <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-sm px-3 py-2">
+                  {adminError}
+                </p>
+              )}
 
-              <form onSubmit={handleAdminUnlock} className="space-y-4">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-[#5E5B55] block">Passcode</label>
-                  <input
-                    required
-                    type="password"
-                    value={passcodeInput}
-                    onChange={(e) => setPasscodeInput(e.target.value)}
-                    placeholder="Enter passcode"
-                    className="w-full h-11 bg-[#FAF9F6] border border-[#E5E1D8] focus:border-[#141413] rounded-sm px-4 text-sm outline-none"
-                  />
-                </div>
-
-                {adminError && (
-                  <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-sm px-3 py-2">
-                    {adminError}
-                  </p>
-                )}
-
-                <button
-                  type="submit"
-                  className="w-full h-11 bg-[#141413] text-[#FAF9F6] hover:bg-[#C2410C] text-sm font-medium rounded-sm transition-colors cursor-pointer"
-                >
-                  Sign In
-                </button>
-              </form>
-            </motion.div>
+              <button
+                type="submit"
+                className="w-full h-11 bg-[#141413] text-[#FAF9F6] hover:bg-[#C2410C] text-sm font-medium rounded-sm transition-colors cursor-pointer"
+              >
+                Sign In
+              </button>
+            </form>
           </div>
-        )}
-      </AnimatePresence>
+        </div>
+      )}
     </div>
   );
 }

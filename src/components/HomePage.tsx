@@ -1,5 +1,4 @@
 import { ArrowRight, MapPin, MessageCircle } from 'lucide-react';
-import { motion } from 'motion/react';
 import { Product } from '../types';
 
 interface HomePageProps {
@@ -32,12 +31,7 @@ export default function HomePage({
   const featuredProducts = products.slice(0, 6);
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.3 }}
-      className="bg-[#FAF9F6]"
-    >
+    <div className="bg-[#FAF9F6]">
       {/* 1. Editorial Hero — only displays real added product photo if available, otherwise leaves the space blank */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-16 md:pt-16 md:pb-24">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
@@ -242,6 +236,6 @@ export default function HomePage({
           </div>
         </div>
       </section>
-    </motion.div>
+    </div>
   );
 }

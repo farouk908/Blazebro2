@@ -1,4 +1,5 @@
 import express from "express";
+import compression from "compression";
 import { createClient } from "@supabase/supabase-js";
 import path from "path";
 import fs from "fs";
@@ -11,6 +12,7 @@ import dns from "dns";
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
+app.use(compression());
 app.use(express.json({ limit: '100mb' }));
 app.use(express.urlencoded({ limit: '100mb', extended: true }));
 
@@ -256,6 +258,10 @@ function saveDb(data: any, _keysToSync?: string[]) {
 }
 
 // API Routes
+app.get("/api/health", (_req, res) => {
+  res.json({ ok: true });
+});
+
 app.get("/api/system/status", (_req, res) => {
   const db = loadDb();
   res.json({
@@ -485,54 +491,68 @@ app.post("/api/ai/describe", async (req, res) => {
   }
 });
 
-// Vite & Static file handler
-async function start() {
-  if (supabase) {
+async function hydrateFromSupabase() {
+  if (!supabase) return;
+  try {
     if (!(await isSupabaseDnsReachable())) {
       supabaseReachable = false;
       supabaseLastFailAt = Date.now();
       supabaseWarnLogged = true;
       console.log("Supabase host unavailable at startup (using local persistence).");
-    } else {
-      console.log("Attempting to restore database from Supabase...");
-      try {
-        const { data: row, error } = await supabase.from('app_state').select('data').eq('id', 'main').single();
-        if (!error && row && (row as any).data) {
-          const remoteData = (row as any).data;
-          remoteData.products = stripFakeProducts(remoteData.products);
-          console.log(`Restored ${remoteData.products.length} products from Supabase app_state.`);
-          dbCache = remoteData;
-          saveLocalDb(remoteData, true);
-          supabaseReachable = true;
-        } else if (error && (error.message?.includes("fetch failed") || error.message?.includes("ENOTFOUND"))) {
-          supabaseReachable = false;
-          supabaseLastFailAt = Date.now();
-          supabaseWarnLogged = true;
-          console.log("Supabase host unreachable at startup (using local persistence).");
-        } else {
-          if (error) {
-            console.log("Supabase app_state lookup note:", error.message);
-          }
-          // Fallback: check if products live directly in a `products` table
+      return;
+    }
+
+    const timeoutPromise = new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error("Supabase startup timeout")), 5000)
+    );
+
+    const restoreTask = (async () => {
+      const { data: row, error } = await supabase.from('app_state').select('data').eq('id', 'main').single();
+      if (!error && row && (row as any).data) {
+        const remoteData = (row as any).data;
+        remoteData.products = stripFakeProducts(remoteData.products);
+        if (remoteData.products.length === 0) {
           const { data: rows, error: prodErr } = await supabase.from('products').select('*');
           if (!prodErr && Array.isArray(rows) && rows.length > 0) {
-            const local = loadLocalDb();
-            local.products = stripFakeProducts(rows);
-            dbCache = local;
-            saveLocalDb(local, true);
-            supabaseReachable = true;
-            console.log(`Restored ${local.products.length} products from Supabase products table.`);
+            remoteData.products = stripFakeProducts(rows);
           }
         }
-      } catch {
+        console.log(`Restored ${remoteData.products.length} products from Supabase app_state.`);
+        dbCache = remoteData;
+        saveLocalDb(remoteData, true);
+        supabaseReachable = true;
+      } else if (error && (error.message?.includes("fetch failed") || error.message?.includes("ENOTFOUND"))) {
         supabaseReachable = false;
         supabaseLastFailAt = Date.now();
         supabaseWarnLogged = true;
-        console.log("Supabase unavailable at startup (using local persistence).");
+        console.log("Supabase host unreachable at startup (using local persistence).");
+      } else {
+        if (error) {
+          console.log("Supabase app_state lookup note:", error.message);
+        }
+        const { data: rows, error: prodErr } = await supabase.from('products').select('*');
+        if (!prodErr && Array.isArray(rows) && rows.length > 0) {
+          const local = loadLocalDb();
+          local.products = stripFakeProducts(rows);
+          dbCache = local;
+          saveLocalDb(local, true);
+          supabaseReachable = true;
+          console.log(`Restored ${local.products.length} products from Supabase products table.`);
+        }
       }
-    }
-  }
+    })();
 
+    await Promise.race([restoreTask, timeoutPromise]);
+  } catch {
+    supabaseReachable = false;
+    supabaseLastFailAt = Date.now();
+    supabaseWarnLogged = true;
+    console.log("Supabase unavailable at startup (using local persistence).");
+  }
+}
+
+// Vite & Static file handler
+async function start() {
   if (process.env.NODE_ENV !== "production") {
     const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
@@ -557,7 +577,7 @@ async function start() {
       }
     }));
 
-    app.get("*", (req, res) => {
+    app.get("*", (_req, res) => {
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0');
       res.setHeader('Pragma', 'no-cache');
       res.setHeader('Expires', '0');
@@ -567,6 +587,8 @@ async function start() {
 
   app.listen(PORT, "0.0.0.0", () => {
     console.log(`Server listening on http://localhost:${PORT}`);
+    // Hydrate from Supabase in the background so cold starts respond immediately
+    void hydrateFromSupabase();
   });
 }
 

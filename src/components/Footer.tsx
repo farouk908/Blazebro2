@@ -1,5 +1,5 @@
 import { MapPin, MessageCircle } from 'lucide-react';
-import blazeLogo from '../assets/images/blazebro_circle_logo_1797054727459.jpg';
+import blazeLogo from '../assets/images/blazebro_circle_logo_sm.jpg';
 
 interface FooterProps {
   whatsappDisplay: string;
@@ -28,6 +28,9 @@ export default function Footer({
             <img
               src={blazeLogo}
               alt="BlazeBro"
+              width={56}
+              height={56}
+              decoding="async"
               className="w-14 h-14 rounded-full object-cover"
             />
             <span className="font-display text-2xl font-semibold tracking-tight text-[#141413]">

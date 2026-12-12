@@ -1,5 +1,4 @@
 import { ArrowLeft, ShoppingBag } from 'lucide-react';
-import { motion } from 'motion/react';
 import { Product } from '../types';
 import { formatCategoryLabel } from './ShopView';
 
@@ -38,12 +37,7 @@ export default function ProductDetailView({
 
   return (
     <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12">
-      <motion.div
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.25 }}
-        className="space-y-8"
-      >
+      <div className="space-y-8">
         {/* Breadcrumb & Back */}
         <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E5E1D8]">
           <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs sm:text-sm text-[#5E5B55]">
@@ -253,7 +247,7 @@ export default function ProductDetailView({
             )}
           </div>
         </div>
-      </motion.div>
+      </div>
     </main>
   );
 }

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Menu, Search, ShoppingBag, X } from 'lucide-react';
-import blazeLogo from '../assets/images/blazebro_circle_logo_1797054727459.jpg';
+import blazeLogo from '../assets/images/blazebro_circle_logo_sm.jpg';
 
 interface HeaderProps {
   activeView: 'home' | 'shop' | 'admin';
@@ -74,6 +74,9 @@ export default function Header({
           <img
             src={blazeLogo}
             alt="BlazeBro"
+            width={44}
+            height={44}
+            decoding="async"
             className="w-11 h-11 rounded-full object-cover"
           />
           <span className="font-display text-2xl font-semibold tracking-tight text-[#141413] hidden sm:inline">
